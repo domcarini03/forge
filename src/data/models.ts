@@ -1,0 +1,108 @@
+type Row = { id: string };
+type Dated = Row & { localDate: string; notes?: string };
+type Unit = "lb" | "kg";
+export type Exercise = Row & {
+  name: string;
+  equipment: string;
+  primaryMuscle: string;
+  secondaryMuscles: string[];
+  mode: "weighted" | "bodyweight" | "assisted" | "timed";
+  archived: boolean;
+  createdAt: number;
+};
+export type Routine = Row & {
+  name: string;
+  items: {
+    exerciseId: string;
+    targetSets: number;
+    repRange: [number, number];
+    restSeconds?: number;
+    trainingGoal?: string;
+    notes?: string;
+  }[];
+};
+export type Workout = Dated & {
+  name: string;
+  state: "draft" | "completed";
+  routineId?: string;
+  startedAt: number;
+  finishedAt?: number;
+  sessionEffort?: number;
+};
+export type WorkoutExercise = Row & {
+  workoutId: string;
+  exerciseId: string;
+  sortOrder: number;
+  notes?: string;
+  supersetGroupId?: string;
+};
+export type WorkoutSet = Row & {
+  workoutExerciseId: string;
+  sortOrder: number;
+  load?: number;
+  unit?: Unit;
+  reps?: number;
+  durationSeconds?: number;
+  assistance?: number;
+  rpe?: number;
+  type: "working" | "warm-up" | "drop" | "failure";
+  dropGroupId?: string;
+  segmentIndex?: number;
+  completed: boolean;
+  completedAt?: number;
+};
+export const activities = [
+  "Treadmill",
+  "Outdoor run",
+  "Outdoor walk",
+  "Cycling",
+  "Stair climber",
+  "Elliptical",
+  "Rower",
+  "Other",
+] as const;
+export type Cardio = Dated & {
+  type: (typeof activities)[number];
+  durationSeconds: number;
+  workoutId?: string;
+  distance?: number;
+  distanceUnit?: "mi" | "km";
+  speed?: number;
+  incline?: number;
+  level?: number;
+  heartRate?: number;
+  effort?: number;
+};
+export type Measurement = Dated & { kind: string; value: number; unit: string };
+export type ProgressPhoto = Dated & {
+  view?: "front" | "side" | "back";
+  mimeType: string;
+  imageBlob: Blob;
+};
+export type Recovery = Dated & {
+  energy?: number;
+  sleepQuality?: number;
+  soreness?: number;
+  muscleGroups?: string[];
+};
+export type StrengthGoal = Row & {
+  exerciseId: string;
+  targetLoad: number;
+  unit: Unit;
+  targetReps: number;
+  targetDate?: string;
+  archived: boolean;
+};
+export type Settings = Row & {
+  schemaVersion: number;
+  weight: Unit;
+  distance: "mi" | "km";
+  weeklyGoal: number;
+  routineId: string;
+  restSeconds: number;
+  goalRestPresets: number[];
+  theme: "dark";
+  progressionIncrement: number;
+  rpeCeiling?: number;
+  backupTimestamp?: number;
+};

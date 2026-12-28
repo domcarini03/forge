@@ -1,0 +1,13 @@
+{
+  "name": "FORGE Fitness Tracker",
+  "short_name": "FORGE",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0B0D12",
+  "background_color": "#0B0D12",
+  "icons": [
+    { "src": "forge-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "forge-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}
