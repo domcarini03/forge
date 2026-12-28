@@ -1,0 +1,172 @@
+.calendar {
+  padding: 12px;
+}
+.calendar button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-radius: 12px;
+}
+.calendar .grid button {
+  position: relative;
+  font-weight: 600;
+}
+.calendar [aria-current] {
+  box-shadow: inset 0 0 0 1px var(--color-lime);
+}
+.calendar [aria-pressed="true"] {
+  background: var(--color-raised);
+  color: var(--color-lime);
+  box-shadow: inset 0 0 0 2px var(--color-lime);
+}
+.calendar button span {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  bottom: 5px;
+}
+.calendar i,
+.calendar em {
+  width: 5px;
+  height: 5px;
+  background: var(--color-violet);
+  border-radius: 50%;
+}
+.calendar em {
+  background: var(--color-cyan);
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.calendar .grid {
+  margin-bottom: 12px;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: inherit;
+}
+.switch input {
+  accent-color: var(--color-lime);
+  margin: 0;
+  width: 22px;
+  height: 22px;
+}
+.rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-raised);
+  border-radius: 14px;
+  margin-top: 8px;
+  padding-left: 8px;
+  font-size: 14px;
+}
+.rest strong {
+  color: var(--color-lime);
+}
+.rest svg {
+  margin: auto;
+  width: 19px;
+}
+.rest button:disabled {
+  opacity: 0.4;
+}
+.split {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+.split button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.training,
+.hero,
+.dashboard > * {
+  min-width: 0;
+}
+.hero .longName {
+  font-size: 36px;
+  max-width: 63%;
+  min-height: 64px;
+}
+.session input,
+.session button,
+.session select {
+  scroll-margin-top: 155px;
+  scroll-margin-bottom: 112px;
+}
+.session .set select {
+  min-width: 44px;
+}
+.library form input {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .rest {
+    padding-left: 4px;
+  }
+  .rest strong {
+    font-size: 12px;
+  }
+  .set strong {
+    font-size: 12px;
+  }
+  .calendar {
+    padding-inline: 6px;
+  }
+}
+.muscles {
+  min-width: 0;
+}
+.muscles legend {
+  font-weight: 650;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.muscles legend span {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.muscles > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.muscles > div button {
+  border: 1px solid var(--color-edge);
+  border-radius: 12px;
+  background: var(--color-raised);
+  font-weight: 600;
+  font-size: 13px;
+}
+.muscles [aria-pressed="true"] {
+  color: var(--color-lime);
+  border-color: var(--color-lime);
+  background: #c8fa5512;
+}
+.split.namedDays {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.split.namedDays button {
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  padding: 6px;
+}
+.hero .longName {
+  font-size: clamp(28px, 8vw, 38px);
+  overflow-wrap: anywhere;
+  line-height: 1.04;
+}
+@media (max-width: 400px) {
+  .muscles > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

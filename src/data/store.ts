@@ -1,3 +1,5 @@
+﻿import { presets, type Program } from "./programs";
+import { instantiate } from "./training";
 import Dexie, { type Table } from "dexie";
 import {
   activities,
@@ -35,18 +37,39 @@ db.version(1).stores({
   recovery: "id,localDate",
   goals: "id,exerciseId",
 });
+const defaults = {
+  schemaVersion: 2,
+  autoRest: true,
+  roundRest: true,
+  vibrate: false,
+};
+db.version(2)
+  .stores({})
+  .upgrade(async (tx) => {
+    await tx.table("settings").update("local", defaults);
+  });
+db.version(3)
+  .stores({ routines: "id,position,program" })
+  .upgrade(async (tx) => {
+    await tx.table("routines").toCollection().modify({ program: "original" });
+    await tx.table("routines").bulkAdd(presets);
+    await tx.table("settings").update("local", { schemaVersion: 3 });
+  });
 db.on("populate", async () => {
   await db.routines.bulkAdd(
     ["Push", "Pull", "Legs", "Upper", "Lower"].map((name, position) => ({
+      program: "original" as const,
       id: name.toLowerCase(),
       name,
       position,
       items: [],
     })),
   );
+  await db.routines.bulkAdd(presets);
   await db.settings.add({
     id: "local",
-    schemaVersion: 1,
+    ...defaults,
+    schemaVersion: 3,
     weight: "lb",
     distance: "mi",
     weeklyGoal: 5,
@@ -65,13 +88,26 @@ export async function read() {
     db.cardio.toArray(),
   ]);
   if (!settings) throw Error("Missing preferences");
+  const program =
+    routines.find((r) => r.id === settings.routineId)?.program ?? "original";
   return {
     settings,
-    routines,
+    program,
+    routines: routines.filter((r) => r.program === program),
     draft: workouts.find((w) => w.state === "draft"),
     completed: workouts.filter((w) => w.state === "completed"),
     cardio,
   };
+}
+async function programDays(program: Program) {
+  return db.routines.where("program").equals(program).sortBy("position");
+}
+export function activate(program: Program) {
+  return db.transaction("rw", db.settings, db.routines, async () => {
+    const [first] = await programDays(program);
+    if (!first) throw Error();
+    await db.settings.update("local", { routineId: first.id });
+  });
 }
 export function selectRoutine(id: string) {
   return db.transaction("rw", db.settings, db.routines, async () => {
@@ -80,17 +116,31 @@ export function selectRoutine(id: string) {
   });
 }
 export function start(routine?: Routine) {
-  return db.transaction("rw", db.workouts, async () => {
-    if (await db.workouts.where("state").equals("draft").count()) return;
-    await db.workouts.add({
-      id: crypto.randomUUID(),
-      name: routine?.name ?? "Custom",
-      routineId: routine?.id,
-      state: "draft",
-      localDate: localDate(),
-      startedAt: Date.now(),
-    });
-  });
+  return db.transaction(
+    "rw",
+    db.workouts,
+    db.settings,
+    db.routines,
+    async () => {
+      if (await db.workouts.where("state").equals("draft").count()) return;
+      const settings = await db.settings.get("local");
+      if (!settings) throw Error();
+      if (routine) {
+        routine = await db.routines.get(routine.id);
+        if (!routine) throw Error();
+        await db.settings.update("local", { routineId: routine.id });
+      }
+      await db.workouts.add({
+        entries: routine ? instantiate(routine, settings.weight) : [],
+        id: crypto.randomUUID(),
+        name: routine?.name ?? "Custom",
+        routineId: routine?.id,
+        state: "draft",
+        localDate: localDate(),
+        startedAt: Date.now(),
+      });
+    },
+  );
 }
 export function logCardio(type: Cardio["type"], minutes: number) {
   if (
@@ -126,5 +176,68 @@ export function writeWorkout(before: Workout, after?: Workout) {
       throw Error("Session changed");
     if (after) await db.workouts.put(after);
     else await db.workouts.delete(before.id);
+  });
+}
+export function restSettings({
+  autoRest,
+  roundRest,
+  vibrate,
+  restSeconds,
+  goalRestPresets,
+}: Settings) {
+  if (
+    ![restSeconds, ...goalRestPresets].every(
+      (n) => Number.isSafeInteger(n) && n > 0 && n <= 3600,
+    )
+  )
+    throw Error();
+  return db.settings.update("local", {
+    autoRest,
+    roundRest,
+    vibrate,
+    restSeconds,
+    goalRestPresets,
+  });
+}
+export function saveRoutine(r: Routine) {
+  return db.transaction("rw", db.routines, async () => {
+    if (
+      !r.name.trim() ||
+      r.items.some(
+        (i) =>
+          ![i.targetSets, ...i.repRange, i.restSeconds ?? 1].every(
+            (n) => Number.isSafeInteger(n) && n > 0,
+          ) ||
+          i.repRange[1] < i.repRange[0] ||
+          i.targetSets > 100 ||
+          (i.restSeconds ?? 0) > 3600,
+      )
+    )
+      throw Error();
+    const current = await db.routines.get(r.id);
+    if (!current && r.position !== -1) throw Error();
+    const position =
+      current?.position ??
+      ((await programDays(r.program)).at(-1)?.position ?? -1) + 1;
+    await db.routines.put({ ...r, name: r.name.trim(), position });
+  });
+}
+export function arrange(id: string, dir: -1 | 0 | 1) {
+  return db.transaction("rw", db.routines, db.settings, async () => {
+    const day = await db.routines.get(id);
+    if (!day) throw Error();
+    const rows = await programDays(day.program);
+    const index = rows.findIndex((r) => r.id === id);
+    if (index < 0 || !rows[index + dir]) return;
+    if (dir === 0) {
+      if (rows.length <= 1) throw Error();
+      await db.routines.delete(id);
+      rows.splice(index, 1);
+      if ((await db.settings.get("local"))?.routineId === id)
+        await db.settings.update("local", { routineId: rows[0].id });
+    } else {
+      rows.splice(index + dir, 0, ...rows.splice(index, 1));
+    }
+    await db.routines.bulkPut(rows.map((r, position) => ({ ...r, position })));
   });
 }

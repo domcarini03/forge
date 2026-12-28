@@ -1,4 +1,4 @@
-type Row = { id: string };
+﻿type Row = { id: string };
 type Dated = Row & { localDate: string; notes?: string };
 export type Unit = "lb" | "kg";
 export type Exercise = Row & {
@@ -12,8 +12,13 @@ export type Exercise = Row & {
   createdAt: number;
 };
 export type Routine = Row & {
+  program: import("./programs").Program;
+  muscles?: string[];
   name: string;
+  position: number;
   items: {
+    exercise: Exercise;
+    supersetGroupId?: string;
     exerciseId: string;
     targetSets: number;
     repRange: [number, number];
@@ -24,6 +29,7 @@ export type Routine = Row & {
 };
 export type Workout = Dated & {
   name: string;
+  timer?: RestTimer;
   entries?: Entry[];
   revision?: number;
   state: "draft" | "completed";
@@ -97,6 +103,9 @@ export type StrengthGoal = Row & {
   archived: boolean;
 };
 export type Settings = Row & {
+  autoRest: boolean;
+  roundRest: boolean;
+  vibrate: boolean;
   schemaVersion: number;
   weight: Unit;
   distance: "mi" | "km";
@@ -109,4 +118,17 @@ export type Settings = Row & {
   rpeCeiling?: number;
   backupTimestamp?: number;
 };
-export type Entry = { id: string; exercise: Exercise; sets: WorkoutSet[] };
+export type RestTimer = {
+  seconds: number;
+  startedAt: number;
+  endsAt: number;
+  pausedMs?: number;
+};
+export type Entry = {
+  restSeconds?: number;
+  supersetGroupId?: string;
+  repRange?: [number, number];
+  id: string;
+  exercise: Exercise;
+  sets: WorkoutSet[];
+};

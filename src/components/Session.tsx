@@ -1,3 +1,14 @@
+﻿import { Rest } from "./Rest";
+import { RoutineEditor } from "./Routines";
+import {
+  autoTimer,
+  rounds,
+  normalize,
+  cleanGroups,
+  groupName,
+  template,
+} from "../data/training";
+import type { Settings } from "../data/models";
 import { useEffect, useRef, useState } from "react";
 import { Clock3, Plus } from "lucide-react";
 import { writeWorkout, localDate } from "../data/store";
@@ -27,12 +38,23 @@ function Elapsed({ start }: { start: number }) {
   );
 }
 type Props = {
+  program: import("../data/programs").Program;
+  settings: Settings;
   workout: Workout;
   unit: Unit;
   history: Workout[];
   exit: (id?: string) => void;
 };
-export function Session({ workout, unit, history, exit }: Props) {
+export function Session({
+  program,
+  settings,
+  workout,
+  unit,
+  history,
+  exit,
+}: Props) {
+  const [routine, showRoutine] = useState(false);
+  const [saved, markSaved] = useState(false);
   const [session, set] = useState(workout);
   const [editing, edit] = useState(workout.state === "draft");
   const [picker, pick] = useState<number>();
@@ -44,10 +66,15 @@ export function Session({ workout, unit, history, exit }: Props) {
   const draft = session.state === "draft",
     entries = session.entries ?? [];
   const sets = entries.flatMap((e) => e.sets),
-    count = sets.filter((s) => s.completed).length;
+    done = sets.filter((s) => s.completed).length,
+    count = entries.reduce(
+      (n, e) => n + rounds(e.sets.filter((s) => s.completed)).length,
+      0,
+    );
   const warning =
     "Save failed. Check storage or another open tab before retrying.";
   function update(patch: Partial<Workout>) {
+    if (patch.entries) patch.entries = cleanGroups(patch.entries);
     const next = { ...session, ...patch };
     set(next);
     if (!draft) return;
@@ -71,7 +98,16 @@ export function Session({ workout, unit, history, exit }: Props) {
   function replace(index: number, entry: Entry) {
     const next = entries.slice();
     next[index] = entry;
-    update({ entries: next });
+    const completed = entry.sets.find(
+      (s) =>
+        s.completed &&
+        entries[index]?.sets.some((old) => old.id === s.id && !old.completed),
+    );
+    const rest =
+      draft && completed
+        ? autoTimer(next, entry, completed, settings)
+        : undefined;
+    update({ entries: next, ...(rest ? { timer: rest } : {}) });
   }
   async function commit(remove = false) {
     if (busy) return;
@@ -100,8 +136,8 @@ export function Session({ workout, unit, history, exit }: Props) {
       )
         return fail("Complete at least one valid set using the check button.");
       if (
-        count !== sets.length &&
-        !confirm("Discard " + (sets.length - count) + " incomplete sets?")
+        done !== sets.length &&
+        !confirm("Discard " + (sets.length - done) + " incomplete sets?")
       )
         return;
       if (!draft && !confirm("Save changes to this completed workout?")) return;
@@ -109,10 +145,16 @@ export function Session({ workout, unit, history, exit }: Props) {
         ...session,
         name: session.name.trim(),
         state: "completed",
+        timer: undefined,
         finishedAt: session.finishedAt ?? Date.now(),
-        entries: entries
-          .map((e) => ({ ...e, sets: e.sets.filter((s) => s.completed) }))
-          .filter((e) => e.sets.length),
+        entries: cleanGroups(
+          entries
+            .map((e) => ({
+              ...e,
+              sets: normalize(e.sets.filter((s) => s.completed)),
+            }))
+            .filter((e) => e.sets.length),
+        ),
       };
     }
     lock(true);
@@ -164,14 +206,18 @@ export function Session({ workout, unit, history, exit }: Props) {
             </div>
           </div>
           <p>
-            Volume counts weighted working and failure sets, excluding warm-ups.
+            Volume counts weighted working sets, drop segments and failure sets,
+            excluding warm-ups.
           </p>
           {session.notes && (
             <div className="whitespace-pre-wrap">{session.notes}</div>
           )}
         </section>
-        {entries.map(({ id, exercise, sets }) => (
+        {entries.map(({ id, exercise, sets }, index) => (
           <section key={id}>
+            <small className="text-violet">
+              {groupName(entries, entries[index])}
+            </small>
             <h2>{exercise.name}</h2>
             <small>
               {exercise.equipment}
@@ -181,11 +227,29 @@ export function Session({ workout, unit, history, exit }: Props) {
             </small>
             {sets.map((s, i) => (
               <div className="py-2 text-sm" key={s.id}>
-                Set {i + 1} · {describe(s)}
+                {entries[index].supersetGroupId ? "Round" : "Set"}{" "}
+                {rounds(sets).findIndex((group) => group.includes(s)) + 1}
+                {s.dropGroupId
+                  ? " · Segment " + ((s.segmentIndex ?? 0) + 1)
+                  : ""}{" "}
+                · {describe(s)}
               </div>
             ))}
           </section>
         ))}
+        <button className="secondary" onClick={() => showRoutine(true)}>
+          Save as routine
+        </button>
+        {saved && <p>Routine saved</p>}
+        {routine && (
+          <RoutineEditor
+            initial={template(session, program)}
+            close={(ok) => {
+              showRoutine(false);
+              markSaved(!!ok);
+            }}
+          />
+        )}
         {message}
         <button
           className="secondary"
@@ -226,6 +290,13 @@ export function Session({ workout, unit, history, exit }: Props) {
             {draft ? "Finish" : "Save changes"}
           </button>
         </div>
+        {draft && (
+          <Rest
+            settings={settings}
+            value={session.timer}
+            onChange={(timer) => update({ timer })}
+          />
+        )}
         {message}
       </div>
       <section>
@@ -239,7 +310,7 @@ export function Session({ workout, unit, history, exit }: Props) {
             Workout name
             <input
               value={session.name}
-              maxLength={60}
+              maxLength={120}
               onChange={(ev) => update({ name: ev.target.value })}
             />
           </label>
@@ -269,6 +340,23 @@ export function Session({ workout, unit, history, exit }: Props) {
         <ExerciseCard
           key={entry.id}
           entry={entry}
+          entries={entries}
+          defaultRest={settings.restSeconds}
+          group={(id) => {
+            const other = entries.find((e) => e.id === id);
+            const group = other
+              ? (other.supersetGroupId ??
+                entry.supersetGroupId ??
+                crypto.randomUUID())
+              : undefined;
+            update({
+              entries: entries.map((e) =>
+                e === entry || e === other
+                  ? { ...e, supersetGroupId: group }
+                  : e,
+              ),
+            });
+          }}
           unit={unit}
           prior={previous(history, session, entry.exercise)}
           first={!i}

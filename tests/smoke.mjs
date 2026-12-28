@@ -1,3 +1,6 @@
+﻿import { programs } from "./programs.mjs";
+import { migration } from "./migration.mjs";
+import { phase3 } from "./phase3.mjs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -8,6 +11,7 @@ const server = await preview({
 let browser;
 try {
   browser = await chromium.launch({ channel: "msedge" });
+  await migration(browser, server.resolvedUrls.local[0]);
   const page = await browser.newPage();
   page.on("pageerror", console.error);
   page.on("requestfailed", (r) => console.log(r.url()));
@@ -176,6 +180,8 @@ try {
   console.log(
     "Layout, navigation, offline reload, draft recovery and cardio passed",
   );
+  await phase3(page, click, see, choose, fit);
+  await programs(page, click, see, choose, fit);
 } finally {
   await browser?.close();
   await server.close();

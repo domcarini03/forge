@@ -1,6 +1,35 @@
-# FORGE
+﻿# FORGE
 
-Phase two of a local-only fitness PWA. See Gym_Tracker_PRD.md for the complete roadmap.
+FORGE is an iPhone-first fitness tracker built with React, TypeScript, Vite, Tailwind CSS and Dexie. It stores records locally in IndexedDB without accounts or cloud sync.
+
+## Development status
+
+As of December 28, 2026, the first three development phases and customizable training splits are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
+
+**Data warning** — Backup and export are pending. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
+
+## Completed features
+
+- Mobile dashboard with weekly goals, activity indicators, recent workouts, five navigation tabs and an offline app shell.
+- Searchable exercise library, custom exercises, editable training programs, optional muscle selections and reusable templates.
+- Recoverable workout drafts, previous performance, optional RPE, supersets, drop sets, adjustable rest timers and workout summaries.
+- Monthly History calendar, session search, confirmed strength workout edits and deletion, standalone cardio logging and weekly primary-muscle set totals.
+- Versioned database upgrades and automated Edge tests for migration, offline recovery, logging, timers, program changes and responsive layouts.
+
+## Remaining V1 work
+
+- Versioned JSON backup and restore, CSV exports, import validation and backup reminders.
+- In-workout cardio, richer standalone cardio details and editing, running metrics and trends.
+- Exercise charts, personal records, estimated 1RM, strength goals, broader muscle statistics and optional progression suggestions.
+- Body measurements, private progress photos, recovery check-ins and media backups.
+- Remaining preferences and logging options, including weekly goal editing and session-level effort. Physical iPhone testing is still pending.
+
+## Recommended next steps
+
+1. Implement backup and restore first. Test round trips, duplicate imports and invalid files against isolated data before relying on FORGE as the sole workout log.
+2. Verify installation, offline launches, keyboard layout, interrupted drafts and timer recovery on an iPhone in Safari and from the Home Screen.
+3. Extend cardio logging and analytics. Verify that editing or deleting sessions recalculates totals and that mixed units and grouped sets remain accurate.
+4. Add optional personal tracking and extend backups to cover private media before final V1 testing.
 
 ## Windows development
 
@@ -20,6 +49,16 @@ IndexedDB starts with empty routine templates. Weeks start Monday. Starting a wo
 
 The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Each workout stores its ordered exercises and sets as one document, including an exercise snapshot and stable IDs. Renaming a custom exercise preserves earlier labels. Previous targets are copied unchecked. A revision check prevents silent overwrites by stale tabs.
 
-Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working and failure sets in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
+Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working sets, failure sets and drop segments in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
 
-Backup and export are pending. Avoid relying on this preview as the only copy of your records. Clearing site data or losing the device can erase everything. Keep backups outside source control.
+## Routines and logging
+
+Choose a training program on Workout. Existing days stay in Original Split. Muscle Group Split and Arnold Split each start with independent editable days and empty exercise lists. Switching programs selects its first day. Use My routines to rename, duplicate, reorder or create days. Keep at least one day per program.
+
+Optional muscle selections suggest a slash-separated name. You can override it or use the suggested name later. History retains the session name at logging time. Weekly muscle totals in Progress use completed non-warm-up sets and the primary muscle recorded on each exercise. Each drop group counts once. Start creates a separate draft with unchecked targets. Save as routine is available on the completed summary. Ranges for timed exercises are in seconds.
+
+Open an exercise’s options to set rest seconds or group it with another exercise. Each set position is one round. A weighted drop set starts with two segments. Add segments before completing the last one. Each checked segment contributes volume once. The group counts as one set. Copy targets preserves the segment structure and clears completion and effort.
+
+Settings controls automatic rest, full-round waiting, vibration and editable presets. The last exercise completed in a round supplies its rest time. Rest deadlines and paused time are stored with the local draft. Locked-screen and background alerts are unreliable on iOS. Vibration depends on browser support.
+
+History shows the selected month. Pick a day or use All dates to search across months. IndexedDB version 3 assigns existing routines to the original program and adds the two presets without rewriting workouts.

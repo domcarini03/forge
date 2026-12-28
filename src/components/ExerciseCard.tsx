@@ -1,3 +1,4 @@
+﻿import { normalize, rounds, targets, groupName } from "../data/training";
 import { useState } from "react";
 import {
   ArrowUp,
@@ -12,6 +13,9 @@ import type { WorkoutSet, Entry, Unit } from "../data/models";
 import { describe, newSet, previous, valid } from "../data/session";
 
 type Props = {
+  entries: Entry[];
+  group: (id: string) => void;
+  defaultRest: number;
   entry: Entry;
   unit: Unit;
   prior: ReturnType<typeof previous>;
@@ -24,6 +28,9 @@ type Props = {
 };
 export function ExerciseCard({
   entry,
+  entries,
+  group,
+  defaultRest,
   unit,
   prior,
   first,
@@ -42,8 +49,9 @@ export function ExerciseCard({
   const change = (next: WorkoutSet[]) =>
     update({
       ...entry,
-      sets: next.map((s, sortOrder) => ({ ...s, sortOrder })),
+      sets: normalize(next),
     });
+  const groups = rounds(sets);
   return (
     <section className="exercise">
       <div className="flex justify-between items-center">
@@ -61,6 +69,69 @@ export function ExerciseCard({
           <Ellipsis className="mx-auto" />
         </button>
       </div>
+      {entry.supersetGroupId && (
+        <strong className="text-violet text-sm">
+          {groupName(entries, entry)} · {groups.length} rounds
+        </strong>
+      )}
+      {entry.repRange && (
+        <p>
+          Target · {entry.repRange.join("–")} {timed ? "seconds" : "reps"}
+        </p>
+      )}
+      {entry.restSeconds && <small>Rest · {entry.restSeconds}s</small>}
+      {menu && (
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <label>
+            Rest (s)
+            <input
+              type="number"
+              min={1}
+              max={3600}
+              inputMode="numeric"
+              placeholder={String(defaultRest)}
+              value={entry.restSeconds ?? ""}
+              onChange={(ev) =>
+                update({
+                  ...entry,
+                  restSeconds:
+                    Math.min(
+                      3600,
+                      Math.max(0, Math.floor(Number(ev.target.value))),
+                    ) || undefined,
+                })
+              }
+            />
+          </label>
+          <label>
+            Superset
+            <select
+              aria-label="Superset"
+              value=""
+              onChange={(ev) =>
+                group(ev.target.value === "leave" ? "" : ev.target.value)
+              }
+            >
+              <option value="" disabled>
+                Group with…
+              </option>
+              {entry.supersetGroupId && (
+                <option value="leave">Leave group</option>
+              )}
+              {entries.map(
+                (other, i) =>
+                  other !== entry &&
+                  (!entry.supersetGroupId ||
+                    entry.supersetGroupId !== other.supersetGroupId) && (
+                    <option value={other.id} key={other.id}>
+                      {i + 1}. {other.exercise.name} {groupName(entries, other)}
+                    </option>
+                  ),
+              )}
+            </select>
+          </label>
+        </div>
+      )}
       {menu && (
         <div className="tools">
           <button disabled={first} onClick={() => move(-1)}>
@@ -97,6 +168,7 @@ export function ExerciseCard({
               change([
                 ...sets.filter(
                   (s) =>
+                    s.dropGroupId ||
                     s.completed ||
                     s.reps !== undefined ||
                     s.load !== undefined ||
@@ -104,13 +176,7 @@ export function ExerciseCard({
                     s.durationSeconds !== undefined ||
                     s.rpe !== undefined,
                 ),
-                ...prior.sets.map((s) => ({
-                  ...newSet(entry.id, s.unit ?? unit, 0),
-                  load: s.load,
-                  reps: s.reps,
-                  assistance: s.assistance,
-                  durationSeconds: s.durationSeconds,
-                })),
+                ...targets(prior.sets, entry.id, unit),
               ])
             }
           >
@@ -119,6 +185,17 @@ export function ExerciseCard({
         </div>
       )}
       {sets.map((s, index) => {
+        const round = groups.findIndex((g) => g.includes(s));
+        const segment = s.segmentIndex ?? 0;
+        function addSegment() {
+          const next = sets.slice();
+          next.splice(index + 1, 0, {
+            ...newSet(entry.id, s.unit ?? unit, 0),
+            type: "drop",
+            dropGroupId: s.dropGroupId,
+          });
+          change(next);
+        }
         function patch(p: Partial<WorkoutSet>) {
           const next = { ...s, ...p };
           if (!valid(e, next)) {
@@ -159,17 +236,51 @@ export function ExerciseCard({
         return (
           <div className="set" key={s.id}>
             <div className="flex items-center gap-2">
-              <strong className="text-sm">Set {index + 1}</strong>
+              <strong className="text-sm">
+                {entry.supersetGroupId ? "Round" : "Set"} {round + 1}
+                {s.dropGroupId ? "." + (segment + 1) : ""}
+              </strong>
               <select
                 aria-label="Set type"
+                disabled={segment > 0}
                 value={s.type}
-                onChange={(ev) =>
-                  patch({ type: ev.target.value as WorkoutSet["type"] })
-                }
+                onChange={(ev) => {
+                  const type = ev.target.value as WorkoutSet["type"];
+                  if (type === "drop") {
+                    const dropGroupId = crypto.randomUUID();
+                    const next = sets.slice();
+                    next.splice(
+                      index,
+                      1,
+                      { ...s, type, dropGroupId },
+                      {
+                        ...newSet(entry.id, s.unit ?? unit, 0),
+                        type,
+                        dropGroupId,
+                      },
+                    );
+                    change(next);
+                  } else if (s.dropGroupId) {
+                    if (confirm("Split these segments into separate sets?"))
+                      change(
+                        sets.map((x) =>
+                          x.dropGroupId === s.dropGroupId
+                            ? {
+                                ...x,
+                                type,
+                                dropGroupId: undefined,
+                                segmentIndex: undefined,
+                              }
+                            : x,
+                        ),
+                      );
+                  } else patch({ type });
+                }}
               >
                 <option value="working">Working</option>
                 <option value="warm-up">Warm-up</option>
                 <option value="failure">Failure</option>
+                {weighted && <option value="drop">Drop set</option>}
               </select>
               {loaded && (
                 <select
@@ -220,6 +331,11 @@ export function ExerciseCard({
                 <Check />
               </button>
             </div>
+            {s.dropGroupId && groups[round].at(-1) === s && (
+              <button className="link" onClick={addSegment}>
+                + Add drop segment
+              </button>
+            )}
           </div>
         );
       })}

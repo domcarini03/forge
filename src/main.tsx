@@ -1,4 +1,6 @@
-﻿import { Component, useState, useEffect, useRef, type ReactNode } from "react";
+﻿import { programs, primarySets, type Program } from "./data/programs";
+import { activate, localDate } from "./data/store";
+import { Component, useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -28,7 +30,11 @@ import { activities, type Cardio } from "./data/models";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "./style.css";
+import "./phase3.css";
+import { History } from "./components/History";
 
+import { RestSettings } from "./components/Rest";
+import { Routines } from "./components/Routines";
 function App() {
   const data = useLiveQuery(read);
   const [page, setPage] = useState<Page>("Home");
@@ -62,7 +68,7 @@ function App() {
     }
   }
   if (!data) return <main>Opening FORGE…</main>;
-  const { settings, routines, completed, draft, cardio } = data;
+  const { settings, program, routines, completed, draft, cardio } = data;
   const ordered = [...completed].sort(
     (a, b) =>
       b.localDate.localeCompare(a.localDate) || b.startedAt - a.startedAt,
@@ -91,6 +97,7 @@ function App() {
           minute: "2-digit",
         }),
       strength: true,
+      exercises: w.entries?.map((e) => e.exercise.name).join(" "),
       id: w.id,
     })),
     ...cardio
@@ -103,8 +110,21 @@ function App() {
       })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const last = ordered[0];
+  const title = draft?.name || routine.name;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const totals = primarySets(completed, localDate(monday), localDate(today));
+  const compact =
+    routines.length <= 5 && routines.every((r) => r.name.length <= 6);
   const split = (
-    <div className="split">
+    <div
+      className={compact ? "split" : "split namedDays"}
+      style={{
+        gridTemplateColumns: !compact
+          ? undefined
+          : "repeat(" + routines.length + ",minmax(48px,1fr))",
+      }}
+    >
       {routines.map((r) => (
         <button
           key={r.id}
@@ -200,7 +220,9 @@ function App() {
                 <Plates />
                 <div className="relative">
                   <label>{draft ? "In progress" : "Up next"}</label>
-                  <h2>{draft && !draft.routineId ? "Custom" : routine.name}</h2>
+                  <h2 className={title.length > 6 ? "longName" : ""}>
+                    {title}
+                  </h2>
                   {split}
                   {launch}
                 </div>
@@ -238,7 +260,9 @@ function App() {
             {active && (
               <Session
                 key={active.id}
+                program={program}
                 workout={active}
+                settings={settings}
                 unit={settings.weight}
                 history={ordered}
                 exit={(id) => {
@@ -250,6 +274,22 @@ function App() {
             {page === "Workout" && !draft && (
               <>
                 <section className="grid gap-4">
+                  <label>
+                    Training program
+                    <select
+                      value={program}
+                      onChange={(ev) => {
+                        const next = ev.target.value as Program;
+                        save(() => activate(next));
+                      }}
+                    >
+                      {Object.entries(programs).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label>Choose a routine</label>
                   <h2>{routine.name}</h2>
                   {split}
@@ -261,6 +301,7 @@ function App() {
                     Start empty workout
                   </button>
                 </section>
+                <Routines rows={routines} start={(r) => save(() => start(r))} />
                 <button className="secondary" onClick={() => browse(true)}>
                   Exercise library
                 </button>
@@ -268,43 +309,30 @@ function App() {
             )}
             {page === "Workout" && log}
             {page === "History" && !active && (
-              <section>
-                {history.length ? (
-                  history.map((item) =>
-                    "strength" in item ? (
-                      <button
-                        className="flex justify-between items-center w-full text-left py-3 border-b border-edge"
-                        key={item.id}
-                        onClick={() => review(item.id)}
-                      >
-                        <span>
-                          <b>{item.title}</b>
-                          <small>
-                            {item.date} · {item.detail}
-                          </small>
-                        </span>
-                        <ChevronRight />
-                      </button>
-                    ) : (
-                      <div className="py-3" key={item.id}>
-                        <b>{item.title}</b>
-                        <small>
-                          {item.date} · {item.detail}
-                        </small>
-                      </div>
-                    ),
-                  )
-                ) : (
-                  <p>
-                    No completed sessions yet. Log cardio to add your first
-                    entry.
-                  </p>
-                )}
-              </section>
+              <History items={history} review={review} />
             )}
             {page === "Progress" && (
               <>
                 {records}
+                <section>
+                  <h2>Muscle groups this week</h2>
+                  <p>
+                    Completed working sets by primary muscle. Each drop set
+                    counts once.
+                  </p>
+                  {totals.length ? (
+                    totals.map(([muscle, n]) => (
+                      <div className="flex justify-between mt-3" key={muscle}>
+                        <b>{muscle}</b>
+                        <span className="text-lime">
+                          {n} {n === 1 ? "set" : "sets"}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p>Complete a working set to see it here.</p>
+                  )}
+                </section>
                 {log}
               </>
             )}
@@ -331,6 +359,7 @@ function App() {
                 <button className="secondary" onClick={() => browse(true)}>
                   Exercise library
                 </button>
+                <RestSettings settings={settings} />
                 <h2>On-device storage</h2>
                 <p>
                   Clearing website data, changing sites or losing this device
