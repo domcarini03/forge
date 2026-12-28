@@ -1,6 +1,8 @@
 import Dexie, { type Table } from "dexie";
 import {
   activities,
+  type Exercise,
+  type Unit,
   type Routine,
   type Settings,
   type Workout,
@@ -14,6 +16,7 @@ export function localDate(d = new Date()) {
   ].join("-");
 }
 const db = new Dexie("forge") as Dexie & {
+  exercises: Table<Exercise, string>;
   routines: Table<Routine, string>;
   settings: Table<Settings, string>;
   workouts: Table<Workout, string>;
@@ -76,25 +79,18 @@ export function selectRoutine(id: string) {
     await db.settings.update("local", { routineId: id });
   });
 }
-export function start(routine: Routine) {
+export function start(routine?: Routine) {
   return db.transaction("rw", db.workouts, async () => {
     if (await db.workouts.where("state").equals("draft").count()) return;
     await db.workouts.add({
       id: crypto.randomUUID(),
-      name: routine.name,
-      routineId: routine.id,
+      name: routine?.name ?? "Custom",
+      routineId: routine?.id,
       state: "draft",
       localDate: localDate(),
       startedAt: Date.now(),
     });
   });
-}
-export function discard(id: string) {
-  return db.workouts
-    .where("id")
-    .equals(id)
-    .and((w) => w.state === "draft")
-    .delete();
 }
 export function logCardio(type: Cardio["type"], minutes: number) {
   if (
@@ -109,5 +105,26 @@ export function logCardio(type: Cardio["type"], minutes: number) {
     type,
     localDate: localDate(),
     durationSeconds: minutes * 60,
+  });
+}
+export const customExercises = () => db.exercises.toArray();
+export const changeUnit = (weight: Unit) =>
+  db.settings.update("local", { weight });
+export function saveExercise(exercise: Exercise) {
+  if (!exercise.name.trim() || exercise.id.startsWith("forge/")) throw Error();
+  return db.exercises.put(exercise);
+}
+// Compare revisions inside the same transaction to reject stale tabs.
+export function writeWorkout(before: Workout, after?: Workout) {
+  return db.transaction("rw", db.workouts, async () => {
+    const current = await db.workouts.get(before.id);
+    if (
+      !current ||
+      current.state !== before.state ||
+      current.revision !== before.revision
+    )
+      throw Error("Session changed");
+    if (after) await db.workouts.put(after);
+    else await db.workouts.delete(before.id);
   });
 }

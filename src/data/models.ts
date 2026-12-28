@@ -1,8 +1,9 @@
 type Row = { id: string };
 type Dated = Row & { localDate: string; notes?: string };
-type Unit = "lb" | "kg";
+export type Unit = "lb" | "kg";
 export type Exercise = Row & {
   name: string;
+  pair?: boolean;
   equipment: string;
   primaryMuscle: string;
   secondaryMuscles: string[];
@@ -23,6 +24,8 @@ export type Routine = Row & {
 };
 export type Workout = Dated & {
   name: string;
+  entries?: Entry[];
+  revision?: number;
   state: "draft" | "completed";
   routineId?: string;
   startedAt: number;
@@ -106,3 +109,4 @@ export type Settings = Row & {
   rpeCeiling?: number;
   backupTimestamp?: number;
 };
+export type Entry = { id: string; exercise: Exercise; sets: WorkoutSet[] };

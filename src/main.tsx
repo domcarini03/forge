@@ -14,7 +14,16 @@ import {
 import { Nav, type Page } from "./components/Nav";
 import { Week } from "./components/Week";
 import { Plates } from "./components/Plates";
-import { read, start, discard, selectRoutine, logCardio } from "./data/store";
+import "./workout.css";
+import { Session } from "./components/Session";
+import { Library } from "./components/Library";
+import {
+  read,
+  start,
+  changeUnit,
+  selectRoutine,
+  logCardio,
+} from "./data/store";
 import { activities, type Cardio } from "./data/models";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
@@ -23,6 +32,8 @@ import "./style.css";
 function App() {
   const data = useLiveQuery(read);
   const [page, setPage] = useState<Page>("Home");
+  const [detail, open] = useState<string>();
+  const [library, browse] = useState(false);
   const [error, setError] = useState("");
   const [today, setToday] = useState(() => new Date());
   const modal = useRef<HTMLDialogElement>(null);
@@ -36,6 +47,7 @@ function App() {
     };
   }, []);
   function go(p: Page) {
+    open(undefined);
     setPage(p);
     window.scrollTo(0, 0);
   }
@@ -51,14 +63,34 @@ function App() {
   }
   if (!data) return <main>Opening FORGE…</main>;
   const { settings, routines, completed, draft, cardio } = data;
+  const ordered = [...completed].sort(
+    (a, b) =>
+      b.localDate.localeCompare(a.localDate) || b.startedAt - a.startedAt,
+  );
+  const active =
+    page === "Workout"
+      ? draft
+      : page === "History"
+        ? ordered.find((w) => w.id === detail)
+        : undefined;
+  function review(id?: string) {
+    go("History");
+    open(id);
+  }
   const routine =
     routines.find((r) => r.id === (draft?.routineId ?? settings.routineId)) ??
     routines[0];
   const history = [
-    ...completed.map((w) => ({
+    ...ordered.map((w) => ({
       date: w.localDate,
       title: w.name,
-      detail: "Strength",
+      detail:
+        "Strength · " +
+        new Date(w.startedAt).toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      strength: true,
       id: w.id,
     })),
     ...cardio
@@ -69,18 +101,14 @@ function App() {
         detail: c.durationSeconds / 60 + " min",
         id: c.id,
       })),
-  ]
-    .reverse()
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const last = completed.sort((a, b) =>
-    b.localDate.localeCompare(a.localDate),
-  )[0];
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const last = ordered[0];
   const split = (
     <div className="split">
       {routines.map((r) => (
         <button
           key={r.id}
-          aria-pressed={r.id === routine.id}
+          aria-pressed={(!draft || !!draft.routineId) && r.id === routine.id}
           disabled={!!draft}
           onClick={() => save(() => selectRoutine(r.id))}
         >
@@ -172,7 +200,7 @@ function App() {
                 <Plates />
                 <div className="relative">
                   <label>{draft ? "In progress" : "Up next"}</label>
-                  <h2>{routine.name}</h2>
+                  <h2>{draft && !draft.routineId ? "Custom" : routine.name}</h2>
                   {split}
                   {launch}
                 </div>
@@ -207,49 +235,65 @@ function App() {
         ) : (
           <div className="grid gap-4">
             <h1>{page}</h1>
-            {page === "Workout" && (
+            {active && (
+              <Session
+                key={active.id}
+                workout={active}
+                unit={settings.weight}
+                history={ordered}
+                exit={(id) => {
+                  if (page === "Workout" && !id) go("Workout");
+                  else review(id);
+                }}
+              />
+            )}
+            {page === "Workout" && !draft && (
               <>
                 <section className="grid gap-4">
-                  <label>{draft ? "Saved draft" : "Choose a routine"}</label>
+                  <label>Choose a routine</label>
                   <h2>{routine.name}</h2>
-                  {draft ? (
-                    <>
-                      <p>
-                        Started {draft.localDate}. This draft is saved on this
-                        device. Set logging and finishing workouts are coming in
-                        a later phase.
-                      </p>
-                      <button
-                        className="text-orange"
-                        onClick={() =>
-                          confirm("Discard this workout draft?") &&
-                          save(() => discard(draft.id))
-                        }
-                      >
-                        Discard draft
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      {split}
-                      {launch}
-                    </>
-                  )}
+                  {split}
+                  {launch}
+                  <button
+                    className="secondary"
+                    onClick={() => save(() => start())}
+                  >
+                    Start empty workout
+                  </button>
                 </section>
-                {log}
+                <button className="secondary" onClick={() => browse(true)}>
+                  Exercise library
+                </button>
               </>
             )}
-            {page === "History" && (
+            {page === "Workout" && log}
+            {page === "History" && !active && (
               <section>
                 {history.length ? (
-                  history.map((item) => (
-                    <div className="py-3" key={item.id}>
-                      <b>{item.title}</b>
-                      <small>
-                        {item.date} · {item.detail}
-                      </small>
-                    </div>
-                  ))
+                  history.map((item) =>
+                    "strength" in item ? (
+                      <button
+                        className="flex justify-between items-center w-full text-left py-3 border-b border-edge"
+                        key={item.id}
+                        onClick={() => review(item.id)}
+                      >
+                        <span>
+                          <b>{item.title}</b>
+                          <small>
+                            {item.date} · {item.detail}
+                          </small>
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    ) : (
+                      <div className="py-3" key={item.id}>
+                        <b>{item.title}</b>
+                        <small>
+                          {item.date} · {item.detail}
+                        </small>
+                      </div>
+                    ),
+                  )
                 ) : (
                   <p>
                     No completed sessions yet. Log cardio to add your first
@@ -271,6 +315,22 @@ function App() {
                   {settings.weeklyGoal} workouts per week · {settings.weight} ·{" "}
                   {settings.distance}
                 </p>
+                <label>
+                  Default weight unit
+                  <select
+                    value={settings.weight}
+                    onChange={(ev) => {
+                      const unit = ev.target.value === "kg" ? "kg" : "lb";
+                      save(() => changeUnit(unit));
+                    }}
+                  >
+                    <option>lb</option>
+                    <option>kg</option>
+                  </select>
+                </label>
+                <button className="secondary" onClick={() => browse(true)}>
+                  Exercise library
+                </button>
                 <h2>On-device storage</h2>
                 <p>
                   Clearing website data, changing sites or losing this device
@@ -281,6 +341,7 @@ function App() {
             )}
           </div>
         )}
+        {library && <Library close={() => browse(false)} />}
         <dialog ref={modal} aria-label="Log cardio">
           <form
             className="grid gap-4"
