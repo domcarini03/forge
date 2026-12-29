@@ -72,35 +72,53 @@ export function Chart({
   unit: string;
 }) {
   const [pick, set] = useState<number>();
+  const [offset, page] = useState(0);
+  const end = Math.max(1, points.length - offset);
+  const begin = Math.max(0, end - 60);
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (rail.current) rail.current.scrollLeft = rail.current.scrollWidth;
     set(undefined);
-  }, [points.length, unit]);
+  }, [points.length, unit, offset]);
+  useEffect(() => page(0), [points.length, unit]);
   const max = scaleMax ?? points.reduce((n, p) => Math.max(n, p.value), 0);
-  const i = pick !== undefined && points[pick] ? pick : points.length - 1;
+  const i = pick !== undefined && points[pick] ? pick : end - 1;
   if (!points.length) return <p>No comparable sets in this range.</p>;
   return (
     <div>
       <small aria-live="polite">
         {points[i].label} ·{" "}
         <b className="text-violet">
-          {format(points[i].value)} {unit}
+          {format(points[i].value)}{" "}
+          {unit === "workouts" && points[i].value === 1 ? "workout" : unit}
         </b>
       </small>
       <div className="plot" ref={rail}>
-        {points.map(({ label, value }, j) => (
+        {points.slice(begin, end).map(({ label, value }, j) => (
           <button
             key={j}
             aria-label={label + " " + format(value) + " " + unit}
-            aria-pressed={i === j}
-            onClick={() => set(j)}
+            aria-pressed={i === begin + j}
+            onClick={() => set(begin + j)}
           >
             <i style={{ height: (max ? (90 * value) / max : 0) + 2 }} />
             {label.slice(5, 10) || label}
           </button>
         ))}
       </div>
+      {points.length > 60 && (
+        <div className="ranges">
+          <button disabled={!begin} onClick={() => page(offset + 60)}>
+            Earlier
+          </button>
+          <button
+            disabled={!offset}
+            onClick={() => page(Math.max(0, offset - 60))}
+          >
+            Later
+          </button>
+        </div>
+      )}
       {points.length === 1 && <small>One data point in this range.</small>}
     </div>
   );
@@ -115,6 +133,7 @@ export function Progress({ stats, settings, today, save }: Props) {
   const [range, setRange] = useState(30),
     [monthly, setMonthly] = useState(false),
     [week, setWeek] = useState(0);
+  const [frequency, showCount] = useState(false);
   const [query, search] = useState(""),
     [selected, select] = useState("");
   const unit = settings.weight,
@@ -133,10 +152,16 @@ export function Progress({ stats, settings, today, save }: Props) {
   const weeks = new Map<string, number>();
   for (const w of sessions)
     weeks.set(start(w.localDate), (weeks.get(start(w.localDate)) ?? 0) + 1);
-  for (const l of rows) {
-    const k = start(date(l), monthly);
-    buckets.set(k, (buckets.get(k) ?? 0) + l.volume);
-  }
+  if (frequency)
+    for (const w of sessions) {
+      const key = start(w.localDate, monthly);
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+    }
+  else
+    for (const l of rows) {
+      const k = start(date(l), monthly);
+      buckets.set(k, (buckets.get(k) ?? 0) + l.volume);
+    }
   const firstDay = since || sessions[0]?.localDate || end;
   const weekCount =
     1 +
@@ -233,6 +258,14 @@ export function Progress({ stats, settings, today, save }: Props) {
               of {weekCount} calendar weeks met your {settings.weeklyGoal}
               -workout goal within this range.
             </p>
+            <select
+              aria-label="Strength metric"
+              value={frequency ? "Workouts" : "Volume"}
+              onChange={(e) => showCount(e.target.value === "Workouts")}
+            >
+              <option>Volume</option>
+              <option>Workouts</option>
+            </select>
             <div className="ranges">
               {["Weekly", "Monthly"].map((x, i) => (
                 <button
@@ -240,11 +273,15 @@ export function Progress({ stats, settings, today, save }: Props) {
                   aria-pressed={monthly === !!i}
                   onClick={() => setMonthly(!!i)}
                 >
-                  {x} volume
+                  {x} {frequency ? "workouts" : "volume"}
                 </button>
               ))}
             </div>
-            <Chart points={points} unit={unit} />
+            <Chart
+              key={String(monthly) + range}
+              points={points}
+              unit={frequency ? "workouts" : unit}
+            />
           </>
         ) : (
           <p>Complete a working set or choose a longer range to see trends.</p>
@@ -524,6 +561,7 @@ function Detail({
               <input
                 name="reps"
                 type="number"
+                inputMode="numeric"
                 required
                 min="1"
                 defaultValue={rule?.reps}
@@ -535,6 +573,7 @@ function Detail({
                 name="step"
                 required
                 type="number"
+                inputMode="decimal"
                 min="0.01"
                 step="0.01"
                 defaultValue={rule?.unit === unit ? rule.step : undefined}
@@ -545,6 +584,7 @@ function Detail({
               <input
                 name="ceiling"
                 type="number"
+                inputMode="decimal"
                 min="1"
                 max="10"
                 step="0.5"
@@ -707,6 +747,7 @@ function Goals({
           <input
             required
             type="number"
+            inputMode="decimal"
             name="load"
             min="0.01"
             step="0.01"
@@ -718,6 +759,7 @@ function Goals({
           <input
             required
             type="number"
+            inputMode="numeric"
             name="count"
             min="1"
             defaultValue={editing?.targetReps}

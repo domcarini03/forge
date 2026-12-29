@@ -164,6 +164,17 @@ export async function migration(browser, url) {
       });
       assert.deepEqual(check, [4, 40, 600, 34, 4, "fixture"]);
     }
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
+    await page.getByText("Unspecified", { exact: true }).waitFor();
+    if (version !== 3) {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Download backup" }).click();
+      await page
+        .locator(".storageStatus")
+        .filter({ hasText: "Generated" })
+        .waitFor();
+    }
+    await page.locator("nav").getByText("Home").click();
     await page.getByText("Resume Workout").click();
     await page.getByText("1 completed · 50 kg volume").waitFor();
     await page.getByText("Start rest · 75s").waitFor();

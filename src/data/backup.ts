@@ -1,6 +1,6 @@
 import { db } from "./store";
 import { check, names, validate, type Tables } from "./backupSchema";
-import type { ProgressPhoto } from "./models";
+import type { Exercise, ProgressPhoto } from "./models";
 
 const stores = names.map((n) => db.table(n));
 async function readTables(includePhotos = true) {
@@ -10,7 +10,34 @@ async function readTables(includePhotos = true) {
       n === "photos" && !includePhotos ? [] : await db.table(n).toArray(),
     ]),
   );
-  return Object.fromEntries(entries) as Tables;
+  const data = Object.fromEntries(entries) as Tables;
+  // Early snapshots did not store every field. Complete only detached copies,
+  // preserving historical IDs and keeping unlisted exercises archived.
+  const known = new Set(data.exercises.map((e) => e.id));
+  function snapshotExercise(e: Exercise) {
+    const legacy = e.primaryMuscle === undefined;
+    e.primaryMuscle ??= "Unspecified";
+    e.secondaryMuscles ??= [];
+    e.createdAt ??= 0;
+    e.archived ??= false;
+    if (legacy && !known.has(e.id) && !e.id.startsWith("forge/")) {
+      data.exercises.push({ ...e, archived: true });
+      known.add(e.id);
+    }
+  }
+  for (const e of data.exercises) snapshotExercise(e);
+  for (const r of data.routines)
+    for (const item of r.items) snapshotExercise(item.exercise);
+  for (const w of data.workouts)
+    for (const e of w.entries ?? []) {
+      snapshotExercise(e.exercise);
+      e.sets.forEach((s, index) => {
+        s.workoutExerciseId ??= e.id;
+        s.sortOrder ??= index;
+      });
+    }
+  for (const settings of data.settings) settings.theme ??= "dark";
+  return data;
 }
 export const snapshot = (includePhotos = true) =>
   db.transaction("r", stores, () => readTables(includePhotos));

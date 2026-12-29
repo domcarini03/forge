@@ -95,6 +95,9 @@ db.on("populate", async () => {
     progressionIncrement: 5,
   });
 });
+export async function readDraft() {
+  return (await db.workouts.where("state").equals("draft").first()) ?? null;
+}
 export async function read() {
   const [settings, routines, workouts, cardio] = await db.transaction(
     "r",
@@ -103,7 +106,7 @@ export async function read() {
       Promise.all([
         db.settings.get("local"),
         db.routines.orderBy("position").toArray(),
-        db.workouts.toArray(),
+        db.workouts.where("state").equals("completed").toArray(),
         db.cardio.toArray(),
       ]),
   );
@@ -122,8 +125,10 @@ export async function read() {
     settings,
     program,
     routines: routines.filter((r) => r.program === program),
-    draft: workouts.find((w) => w.state === "draft"),
-    completed: workouts.filter((w) => w.state === "completed"),
+    completed: workouts.sort(
+      (a, b) =>
+        b.localDate.localeCompare(a.localDate) || b.startedAt - a.startedAt,
+    ),
     cardio,
   };
 }
@@ -205,6 +210,11 @@ export function writeCardio(before?: Cardio, after?: Cardio) {
   });
 }
 export const customExercises = () => db.exercises.toArray();
+export function changeWeeklyGoal(weeklyGoal: number) {
+  if (!Number.isSafeInteger(weeklyGoal) || weeklyGoal < 1 || weeklyGoal > 365)
+    throw Error("Invalid weekly goal");
+  return db.settings.update("local", { weeklyGoal });
+}
 export const changeUnit = (weight: Unit) =>
   db.settings.update("local", { weight });
 export function saveExercise(exercise: Exercise) {

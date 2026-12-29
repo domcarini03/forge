@@ -20,11 +20,12 @@ export function Library({
   const [query, search] = useState(""),
     [muscle, filter] = useState(""),
     [gear, equip] = useState("");
+  const [archived, showArchived] = useState(false);
   const [edit, setEdit] = useState<Exercise>();
   const [error, fail] = useState(false);
   const rows = [...custom, ...library].filter(
     (e) =>
-      !e.archived &&
+      !!e.archived === archived &&
       (!muscle || muscle === e.primaryMuscle) &&
       (!gear || gear === e.equipment) &&
       query
@@ -72,6 +73,7 @@ export function Library({
             try {
               await saveExercise(exercise);
               setEdit(undefined);
+              showArchived(false);
               search("");
               filter("");
               equip("");
@@ -162,6 +164,33 @@ export function Library({
           </p>
           {error && <p role="alert">Check the name and device storage.</p>}
           <button className="primary">Save exercise</button>
+          {custom.some((c) => c.id === edit.id) && (
+            <button
+              type="button"
+              className="text-orange"
+              onClick={async () => {
+                if (
+                  !edit.archived &&
+                  !confirm(
+                    "Archive this exercise? Saved routines and history will remain.",
+                  )
+                )
+                  return;
+                try {
+                  await saveExercise({
+                    ...custom.find((c) => c.id === edit.id)!,
+                    archived: !edit.archived,
+                  });
+                  setEdit(undefined);
+                  showArchived(false);
+                } catch {
+                  fail(true);
+                }
+              }}
+            >
+              {edit.archived ? "Restore exercise" : "Archive exercise"}
+            </button>
+          )}
           <button type="button" onClick={() => setEdit(undefined)}>
             Cancel
           </button>
@@ -223,25 +252,36 @@ export function Library({
               <Plus size={18} /> Create custom
             </button>
           </div>
-          {rows.map((e) => (
-            <div className="flex items-center border-t border-edge" key={e.id}>
-              <button
-                disabled={!choose}
-                className="text-left py-3 flex-1"
-                onClick={() => choose?.(e)}
+          {!choose && custom.some((c) => c.archived) && (
+            <button className="link" onClick={() => showArchived(!archived)}>
+              {archived ? "Show active exercises" : "Show archived exercises"}
+            </button>
+          )}
+          {!rows.length && <p>Try another name or change the filters.</p>}
+          {rows.map((e) => {
+            const Tag = choose ? "button" : "div";
+            return (
+              <div
+                className="flex items-center border-t border-edge"
+                key={e.id}
               >
-                <b>{e.name}</b>
-                <small>
-                  {e.primaryMuscle} · {e.equipment} · {e.mode}
-                </small>
-              </button>
-              {!e.id.startsWith("forge/") && (
-                <button aria-label={"Edit " + e.name} onClick={() => open(e)}>
-                  <Pencil size={18} className="mx-auto text-violet" />
-                </button>
-              )}
-            </div>
-          ))}
+                <Tag
+                  className="text-left py-3 flex-1"
+                  onClick={() => choose?.(e)}
+                >
+                  <b>{e.name}</b>
+                  <small>
+                    {e.primaryMuscle} · {e.equipment} · {e.mode}
+                  </small>
+                </Tag>
+                {!e.id.startsWith("forge/") && (
+                  <button aria-label={"Edit " + e.name} onClick={() => open(e)}>
+                    <Pencil size={18} className="mx-auto text-violet" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </>
       )}
     </dialog>

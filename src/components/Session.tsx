@@ -1,6 +1,6 @@
 import { WorkoutCardio } from "./Cardio";
 import { RecordList } from "./Progress";
-import { analyze } from "../data/analytics";
+import type { RecordEvent } from "../data/analytics";
 import { Rest } from "./Rest";
 import { RoutineEditor } from "./Routines";
 import {
@@ -46,6 +46,7 @@ type Props = {
   workout: Workout;
   unit: Unit;
   history: Workout[];
+  records: RecordEvent[];
   exit: (id?: string) => void;
 };
 export function Session({
@@ -54,6 +55,7 @@ export function Session({
   workout,
   unit,
   history,
+  records,
   exit,
 }: Props) {
   const [routine, showRoutine] = useState(false);
@@ -213,10 +215,11 @@ export function Session({
             excluding warm-ups.
           </p>
           <RecordList
-            events={analyze(history, unit).records.filter(
-              (r) => r.lift.workout.id === session.id,
-            )}
+            events={records.filter((r) => r.lift.workout.id === session.id)}
           />
+          {session.sessionEffort != null && (
+            <p>Session RPE {session.sessionEffort}/10</p>
+          )}
           {session.notes && (
             <div className="whitespace-pre-wrap">{session.notes}</div>
           )}
@@ -333,6 +336,24 @@ export function Session({
             />
           </label>
           <label>
+            Session RPE (optional)
+            <select
+              value={session.sessionEffort ?? ""}
+              onChange={(e) =>
+                update({
+                  sessionEffort: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
+                })
+              }
+            >
+              <option value="">Skip</option>
+              {Array.from({ length: 19 }, (_, i) => (
+                <option key={i}>{1 + i / 2}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             Notes
             <textarea
               value={session.notes ?? ""}
@@ -345,11 +366,7 @@ export function Session({
           complete a set.
         </p>
       </section>
-      <WorkoutCardio
-        session={session}
-        unit={settings.distance}
-        update={update}
-      />
+
       {entries.map((entry, i) => (
         <ExerciseCard
           key={entry.id}
@@ -393,6 +410,11 @@ export function Session({
         <Plus size={20} />
         Add exercise
       </button>
+      <WorkoutCardio
+        session={session}
+        unit={settings.distance}
+        update={update}
+      />
       {picker !== undefined && (
         <Library
           close={() => pick(undefined)}

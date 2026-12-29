@@ -30,13 +30,24 @@ export function History({
     setMonth(new Date(year, m + delta, 1));
     select("");
   };
+  const daysByDate = new Map<string, Activity[]>();
+  for (const item of items) {
+    if (!daysByDate.has(item.date)) daysByDate.set(item.date, []);
+    daysByDate.get(item.date)!.push(item);
+  }
   const visible = items.filter(
     (item) =>
       (all ||
         (date
           ? item.date === date
           : item.date.startsWith(localDate(month).slice(0, 7)))) &&
-      [item.title, item.detail, item.exercises]
+      [
+        item.date,
+        item.title,
+        item.detail,
+        item.exercises,
+        item.strength ? "strength" : "cardio",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -64,7 +75,7 @@ export function History({
           ))}
           {Array.from({ length: days }, (_, i) => {
             const key = localDate(new Date(year, m, i + 1));
-            const rows = items.filter((x) => x.date === key);
+            const rows = daysByDate.get(key) ?? [];
             const strength = rows.some((x) => x.strength),
               cardio = rows.some((x) => !x.strength);
             return (
@@ -102,7 +113,15 @@ export function History({
       </section>
       <section>
         <div className="flex justify-between items-center">
-          <h2>{all ? "All sessions" : date || "This month"}</h2>
+          <h2>
+            {all
+              ? "All sessions"
+              : date ||
+                month.toLocaleDateString("en-US", {
+                  month: "short",
+                  year: "numeric",
+                })}
+          </h2>
           <button
             className="link"
             onClick={() => {
@@ -126,12 +145,17 @@ export function History({
         </div>
         <input
           type="search"
+          aria-label="Search sessions or exercises"
           placeholder="Search sessions or exercises"
           value={query}
           onChange={(ev) => search(ev.target.value)}
         />
         {!visible.length && (
-          <p className="py-4">No matching sessions recorded.</p>
+          <p className="py-4">
+            {items.length
+              ? "No sessions match these dates or filters."
+              : "Finish a workout or log cardio to see your history."}
+          </p>
         )}
         {visible.map((item) =>
           item.strength ? (

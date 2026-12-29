@@ -144,8 +144,8 @@ export function muscles(rows: Lift[], secondary = false) {
     const e = l.exercise;
     for (const name of new Set(
       secondary
-        ? e.secondaryMuscles.filter((m) => m !== e.primaryMuscle)
-        : [e.primaryMuscle],
+        ? (e.secondaryMuscles ?? []).filter((m) => m !== e.primaryMuscle)
+        : [e.primaryMuscle || "Unspecified"],
     )) {
       const g = groups.get(name) ?? {
         sets: 0,

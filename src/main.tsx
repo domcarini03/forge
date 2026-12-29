@@ -28,6 +28,8 @@ import { Session } from "./components/Session";
 import { Library } from "./components/Library";
 import {
   read,
+  readDraft,
+  changeWeeklyGoal,
   start,
   changeUnit,
   selectRoutine,
@@ -39,12 +41,16 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "./style.css";
 import "./phase3.css";
+
+import "./viewport";
 import { History } from "./components/History";
 
 import { RestSettings } from "./components/Rest";
 import { Routines } from "./components/Routines";
+import "./mobile.css";
 function App() {
   const data = useLiveQuery(read);
+  const draft = useLiveQuery(readDraft);
   const [restKey, refresh] = useState(0);
   const [page, setPage] = useState<Page>("Home");
   const [detail, open] = useState<string>();
@@ -54,7 +60,10 @@ function App() {
   const [modal, showCardio] = useState<Cardio | "new">();
   const [section, chooseSection] = useState<keyof typeof sections>("Strength");
   useEffect(() => {
-    const refresh = () => setToday(new Date());
+    const refresh = () => {
+      const now = new Date();
+      setToday((d) => (localDate(d) === localDate(now) ? d : now));
+    };
     const timer = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => {
@@ -78,10 +87,10 @@ function App() {
   }
   const stats = useMemo(
     () => analyze(data?.completed ?? [], data?.settings.weight ?? "lb"),
-    [data],
+    [data?.completed, data?.settings.weight],
   );
-  if (!data) return <main>Opening FORGE…</main>;
-  const { settings, program, routines, completed, draft, cardio } = data;
+  if (!data || draft === undefined) return <main>Opening FORGE…</main>;
+  const { settings, program, routines, completed, cardio } = data;
   const sections = {
     Strength: (
       <Progress stats={stats} settings={settings} today={today} save={save} />
@@ -92,10 +101,7 @@ function App() {
     Body: <Body unit={settings.weight} />,
     Recovery: <RecoveryPanel />,
   };
-  const ordered = [...completed].sort(
-    (a, b) =>
-      b.localDate.localeCompare(a.localDate) || b.startedAt - a.startedAt,
-  );
+  const ordered = completed;
   const active =
     page === "Workout"
       ? draft
@@ -109,40 +115,45 @@ function App() {
   const routine =
     routines.find((r) => r.id === (draft?.routineId ?? settings.routineId)) ??
     routines[0];
-  const history = [
-    ...ordered.map((w) => ({
-      date: w.localDate,
-      title: w.name,
-      detail:
-        "Strength · " +
-        new Date(w.startedAt).toLocaleTimeString([], {
-          hour: "numeric",
-          minute: "2-digit",
-        }),
-      strength: true,
-      exercises: w.entries?.map((e) => e.exercise.name).join(" "),
-      id: w.id,
-    })),
-    ...cardio.map((c) => ({
-      date: c.localDate,
-      title: cardioTitle(c),
-      detail:
-        fmt(c.durationSeconds / 60) + " min" + (c.workoutId ? " (linked)" : ""),
-      id: c.id,
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  const history =
+    page === "History" && !active
+      ? [
+          ...ordered.map((w) => ({
+            date: w.localDate,
+            title: w.name,
+            detail:
+              "Strength · " +
+              new Date(w.startedAt).toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+              }),
+            strength: true,
+            exercises: w.entries?.map((e) => e.exercise.name).join(" "),
+            id: w.id,
+          })),
+          ...cardio.map((c) => ({
+            date: c.localDate,
+            title: cardioTitle(c),
+            detail:
+              fmt(c.durationSeconds / 60) +
+              " min" +
+              (c.workoutId ? " (linked)" : ""),
+            id: c.id,
+          })),
+        ].sort((a, b) => b.date.localeCompare(a.date))
+      : [];
   const last = ordered[0];
   const title = draft?.name || routine.name;
 
   const compact =
-    routines.length <= 5 && routines.every((r) => r.name.length <= 6);
+    routines.length <= 5 && routines.every((r) => r.name.length <= 5);
   const split = (
     <div
       className={compact ? "split" : "split namedDays"}
       style={{
         gridTemplateColumns: !compact
           ? undefined
-          : "repeat(" + routines.length + ",minmax(48px,1fr))",
+          : "repeat(" + routines.length + ",minmax(0,1fr))",
       }}
     >
       {routines.map((r) => (
@@ -192,7 +203,7 @@ function App() {
       <Plus className="text-cyan" />
     </button>
   );
-  const records = (
+  const records = page === "Home" && (
     <div className="row">
       <span className="tile text-orange">
         <Trophy />
@@ -217,7 +228,7 @@ function App() {
       <main>
         <header className="flex justify-between items-center">
           <button className="brand" onClick={() => go("Home")}>
-            <img src="./forge-180.png" alt="" />
+            <img src={import.meta.env.BASE_URL + "forge-180.png"} alt="" />
             FORGE
           </button>
           <div className="flex items-center gap-2 text-muted text-sm">
@@ -247,7 +258,7 @@ function App() {
                   );
                 }}
               >
-                Backup due ? Open data and storage
+                Backup due &middot; Open data and storage
               </button>
             )}
             <Week
@@ -313,6 +324,7 @@ function App() {
                 settings={settings}
                 unit={settings.weight}
                 history={ordered}
+                records={stats.records}
                 exit={(id) => {
                   if (page === "Workout" && !id) go("Workout");
                   else review(id);
@@ -390,6 +402,25 @@ function App() {
               <>
                 <section className="grid gap-4">
                   <h2>Workout defaults</h2>
+                  <label>
+                    Weekly strength goal
+                    <select
+                      value={settings.weeklyGoal}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        save(() => changeWeeklyGoal(n));
+                      }}
+                    >
+                      {Array.from(
+                        { length: Math.max(14, settings.weeklyGoal) },
+                        (_, i) => (
+                          <option key={i} value={i + 1}>
+                            {i + 1} {i ? "sessions" : "session"}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
                   <label>
                     Distance unit
                     <select
@@ -473,7 +504,9 @@ createRoot(document.getElementById("root")!).render(
 );
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker
-    .register("./sw.js")
+    .register(import.meta.env.BASE_URL + "sw.js", {
+      scope: import.meta.env.BASE_URL,
+    })
     .catch(() =>
       window.alert("Offline setup failed. Reload while connected to retry."),
     );

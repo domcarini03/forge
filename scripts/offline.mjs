@@ -7,7 +7,9 @@ const files = readdirSync("dist", { recursive: true, withFileTypes: true })
       f.parentPath.replaceAll("\\", "/").replace(/^dist\/?/, "") + "/" + f.name,
   )
   .map((f) => "./" + f.replace(/^\//, ""));
+const worker = readFileSync("scripts/worker.js", "utf8");
 const hash = createHash("sha256");
+hash.update(worker);
 for (const file of files)
   hash.update(file).update(readFileSync("dist/" + file));
 writeFileSync(
@@ -17,5 +19,5 @@ writeFileSync(
     ', version="' +
     hash.digest("hex") +
     '"\n' +
-    readFileSync("scripts/worker.js", "utf8"),
+    worker,
 );

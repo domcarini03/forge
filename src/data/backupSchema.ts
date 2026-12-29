@@ -207,6 +207,7 @@ const schema: Record<keyof Tables, Rule> = {
   }),
   workouts: shape({
     ...dated,
+    localDate: (x) => x === "" || date(x),
     name: string,
     state: one("completed", "draft"),
     routineId: opt(text),
@@ -308,10 +309,10 @@ export function validate(t: Tables, retired: string[]) {
     sessions = new Set<string>();
   function checkSet(s: WorkoutSet, id: string, e: Exercise, w: Workout) {
     check(
-      s.workoutExerciseId === id && !sets.has(s.id),
+      s.workoutExerciseId === id && !sets.has(JSON.stringify([w.id, s.id])),
       "Duplicate or unlinked workout set.",
     );
-    sets.add(s.id);
+    sets.add(JSON.stringify([w.id, s.id]));
     check(
       w.state === "draft" || s.completed,
       "Incomplete set in a finished workout.",
@@ -351,7 +352,8 @@ export function validate(t: Tables, retired: string[]) {
     );
     if (w.state === "completed")
       check(
-        text(w.name) &&
+        date(w.localDate) &&
+          text(w.name) &&
           w.finishedAt !== undefined &&
           w.finishedAt >= w.startedAt &&
           !w.timer &&
@@ -360,10 +362,11 @@ export function validate(t: Tables, retired: string[]) {
       );
     for (const e of w.entries ?? []) {
       check(
-        !entries.has(e.id) && exercises.has(e.exercise.id),
+        !entries.has(JSON.stringify([w.id, e.id])) &&
+          exercises.has(e.exercise.id),
         "Duplicate or unknown workout exercise.",
       );
-      entries.add(e.id);
+      entries.add(JSON.stringify([w.id, e.id]));
       for (const s of e.sets) checkSet(s, e.id, e.exercise, w);
     }
     for (const c of w.cardio ?? []) checkCardio(c, w);
@@ -371,12 +374,12 @@ export function validate(t: Tables, retired: string[]) {
   const separate = new Map(t.workoutExercises.map((e) => [e.id, e]));
   for (const e of t.workoutExercises) {
     check(
-      !entries.has(e.id) &&
+      !entries.has(JSON.stringify([e.workoutId, e.id])) &&
         workouts.has(e.workoutId) &&
         exercises.has(e.exerciseId),
       "Unlinked exercise row.",
     );
-    entries.add(e.id);
+    entries.add(JSON.stringify([e.workoutId, e.id]));
   }
   for (const s of t.sets) {
     const e = separate.get(s.workoutExerciseId);

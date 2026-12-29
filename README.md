@@ -4,15 +4,15 @@ FORGE is an iPhone-first fitness tracker built with React, TypeScript, Vite, Tai
 
 ## Development status
 
-As of December 29, 2026, the first seven development phases including backup, export and restore are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
+As of December 29, 2026, Phase 8 local QA and polish are in place. The GitHub Pages build targets the project path `/forge/`. Publishing is pending. See the [QA report and device checklist](QA_REPORT.md) for verified flows and remaining gaps. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
 
 **Data warning** — FORGE backups contain private, unencrypted data including photos. Generate a backup in Settings and verify that the file is saved. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
 
 ## Completed features
 
-- Mobile dashboard with weekly goals, activity indicators, recent workouts, five navigation tabs and an offline app shell.
+- Mobile dashboard with weekly goals, activity indicators, recent workouts, five navigation tabs and an offline app shell. Set your weekly strength goal in Settings.
 - Searchable exercise library, custom exercises, editable training programs, optional muscle selections and reusable templates.
-- Recoverable workout drafts, previous performance, optional RPE, supersets, drop sets, adjustable rest timers and workout summaries.
+- Recoverable workout drafts, previous performance, optional set RPE and session RPE under Session details, supersets, drop sets, adjustable rest timers and workout summaries.
 - Monthly History calendar, session search, confirmed strength workout edits and deletion, cardio review and weekly primary-muscle set totals.
 - Standalone and workout-linked cardio, activity-specific fields, editable history, weekly and monthly charts, mixed-unit running pace and distance trends.
 - Strength dashboard, exercise charts, personal records, weekly muscle distribution, goals, favorites and optional progression suggestions.
@@ -24,7 +24,7 @@ As of December 29, 2026, the first seven development phases including backup, ex
 
 - Physical-device verification of combined workouts, cardio dialogs and charts.
 - Physical-device camera, download, file selection and large media backup verification.
-- Remaining preferences and logging options, including weekly goal editing and session-level effort. Physical iPhone testing is still pending.
+- Optional profile name and alternate theme preferences remain open. The approved dark design is the only theme. Physical iPhone testing is still pending.
 
 ## Recommended next steps
 
@@ -39,17 +39,45 @@ Use Node 26 and npm.cmd. Run `npm.cmd ci` then `npm.cmd run dev`. Open the print
 
 ## Production check
 
-Run `npm.cmd run build` then `npm.cmd test`. The test uses installed Microsoft Edge with a temporary isolated profile and a local server. Use `npm.cmd run preview` for manual testing. Reload once the service worker controls the page to verify offline use. Updates activate after old tabs close.
+Run `npm.cmd run build`, `npm.cmd run check:pages` and `npm.cmd test` in order. The test uses installed Microsoft Edge with a temporary isolated profile and a local server. Use `npm.cmd run preview` for manual testing at the printed URL ending in `/forge/`. Development stays at `/`. Reload once the service worker controls the page to verify offline use. Updates activate after old tabs close. Run `npm.cmd test -- --readiness` after building to run the calculation and nested-path readiness checks separately. The readiness test uses a temporary browser profile, a loopback server and a simulated service worker upgrade.
 
-## iPhone
+## GitHub Pages deployment
 
-Serve the contents of dist from a stable HTTPS directory. Keep the same origin and path between releases. Open the URL in Safari, tap Share and Add to Home Screen, then open the installed app online before testing in airplane mode. Localhost on a PC is separate from the iPhone installation.
+The free plan uses a **public** GitHub repository named `forge`. The entire pushed source tree and its commit history will be public. GitHub Pages receives only the generated `dist/` artifact. The app needs no secrets, account or backend. See [GitHub's custom Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+### First publication
+
+Perform these steps only when ready to publish. The first push makes source and history public and can trigger deployment.
+
+1. Save a full private backup from any existing installation. Keep backups, personal photos, exported CSVs and credentials outside the repository. Review `git status`, `git log --all --stat` and the production checks above.
+2. Create an empty public repository named `forge` on GitHub. Skip the initial README, license and .gitignore. Enable GitHub Actions and choose **Settings > Pages > Build and deployment > Source > GitHub Actions**. If this setting is unavailable until the first push, select it immediately afterward.
+3. From this repository on branch `master`, substitute your GitHub owner for `OWNER` and run these commands once. If an origin already exists, verify it with `git remote -v` first.
+
+```sh
+git remote add origin https://github.com/OWNER/forge.git
+git push -u origin master
+```
+
+4. Check **Actions > Deploy FORGE to GitHub Pages**. The workflow runs on the default branch when it is `master` or `main`. If the first run preceded Pages setup, use **Run workflow** on the default branch after enabling Pages.
+5. Open `https://OWNER.github.io/forge/` with the trailing slash. Verify the icons, navigation, a reload, and an offline start after the first successful online load. Only the hosted deployment can confirm GitHub permissions, TLS and live caching.
+
+### Updating the site
+
+Use Node 26, install from the lockfile with `npm.cmd ci`, then run the production checks above on Windows with Edge. Review the diff and stage only intended paths. Check `git diff --cached` and `git status`, commit, then run `git push` when the update is ready. Do not commit dist. The workflow uses Node 26, runs npm ci and the production build, checks the artifact, and publishes it. The full Edge suite runs locally. For a rollback, revert the affected commit on the default branch, verify it and push the revert. A deployment rollback cannot recover deleted browser data.
+
+The workflow uploads only files accepted by `scripts/check-pages.mjs`. New icons or asset types require review and an explicit update to that check. Vite copies public files into the build even if Git ignores them. Never put personal data in public or source code. Keep the repository name, production base, test URLs and manifest scope aligned if the site ever moves.
+
+### iPhone and local storage
+
+IndexedDB stays on the browser origin. A new Pages origin starts with separate storage. To transfer data, download a private backup on the original installation, open the intended installation, then review **Settings > Data and storage > Choose backup**. Choose replacement only after protecting any existing records. Other sites under the same `OWNER.github.io` hostname share its origin and can access its browser storage. Use an owner or custom domain dedicated to trusted code.
+
+In Safari, open the HTTPS site, tap Share and Add to Home Screen, then open the installed app online before testing in airplane mode. Close old tabs and reopen the app to activate a waiting update. Keep a stable origin across updates. See the [device checklist](QA_REPORT.md) for remaining hardware checks.
 
 ## Data
 
 IndexedDB starts with empty routine templates. Weeks start Monday. Starting a workout creates a single draft. Choose the split or start empty in Workout. Add exercises, enter sets and check each completed row. Finish keeps checked sets. History edits are applied only on confirmed save. Standalone cardio remains independent of strength workouts.
 
-The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Each workout stores its ordered exercises and sets as one document, including an exercise snapshot and stable IDs. Renaming a custom exercise preserves earlier labels. Previous targets are copied unchecked. A revision check prevents silent overwrites by stale tabs.
+The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Archive a custom exercise from its editor. Use Show archived exercises in the library to restore it. Each workout stores its ordered exercises and sets as one document, including an exercise snapshot and stable IDs. Renaming a custom exercise preserves earlier labels. Previous targets are copied unchecked. A revision check prevents silent overwrites by stale tabs.
 
 Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working sets, failure sets and drop segments in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
 
@@ -88,7 +116,7 @@ Progress offers Strength and Cardio. Cardio shows duration and frequency by week
 
 ## Strength analytics
 
-Progress uses completed sessions with valid non-warm-up sets. The dashboard and exercise charts cover the last 7, 30, 90 or 365 local dates including today, or all history through today. Weekly and monthly bars only include dates within the filter, so boundary periods can be partial. Consistency counts weeks meeting the configured workout goal, including inactive weeks in the denominator. Average duration excludes sessions without a finish time. Tap bars for exact values and swipe across long charts.
+Progress uses completed sessions with valid non-warm-up sets. The dashboard and exercise charts cover the last 7, 30, 90 or 365 local dates including today, or all history through today. Weekly and monthly bars only include dates within the filter, so boundary periods can be partial. Consistency counts weeks meeting the configured workout goal, including inactive weeks in the denominator. Average duration excludes sessions without a finish time. Tap bars for exact values and swipe across charts. Use Earlier and Later for histories longer than 60 points. Strength overview switches between volume and workout counts.
 
 Muscle distribution has its own Monday-based week selector. Superset exercises count separately. Each drop group contributes one set and uses its first completed working segment for performance comparisons. All eligible segments count toward weighted volume. Primary muscles receive the volume and sets. Secondary involvement is a separate indirect count. Frequency counts distinct local training dates.
 

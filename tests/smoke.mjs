@@ -1,3 +1,4 @@
+import { readiness } from "./readiness.mjs";
 import { backup } from "./backup.mjs";
 import { personal } from "./personal.mjs";
 import { cardio } from "./cardio.mjs";
@@ -7,8 +8,11 @@ import { phase3 } from "./phase3.mjs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
+await readiness();
+if (process.argv.includes("--readiness")) process.exit(0);
 const server = await preview({
   configFile: false,
+  base: "/forge/",
   preview: { host: "127.0.0.1", port: 0 },
 });
 let browser;

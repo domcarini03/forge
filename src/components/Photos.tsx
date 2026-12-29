@@ -50,7 +50,8 @@ function Picture({
     <figure>
       {url && (
         <img
-          loading="lazy"
+          decoding="async"
+          loading={download ? "eager" : "lazy"}
           src={url}
           alt={(photo.view || "Progress photo") + " " + photo.localDate}
         />
