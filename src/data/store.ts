@@ -2,6 +2,9 @@
 import { instantiate } from "./training";
 import Dexie, { type Table } from "dexie";
 import {
+  type Measurement,
+  type Recovery,
+  type ProgressPhoto,
   type StrengthGoal,
   type Exercise,
   type Unit,
@@ -18,6 +21,9 @@ export function localDate(d = new Date()) {
   ].join("-");
 }
 const db = new Dexie("forge") as Dexie & {
+  measurements: Table<Measurement, string>;
+  recovery: Table<Recovery, string>;
+  photos: Table<ProgressPhoto, string>;
   goals: Table<StrengthGoal, string>;
   exercises: Table<Exercise, string>;
   routines: Table<Routine, string>;
@@ -56,6 +62,14 @@ db.version(3)
     await tx.table("routines").bulkAdd(presets);
     await tx.table("settings").update("local", { schemaVersion: 3 });
   });
+db.version(4)
+  .stores({
+    measurements: "id,localDate,[kind+localDate]",
+    photos: "id,localDate,view",
+  })
+  .upgrade(async (tx) => {
+    await tx.table("settings").update("local", { schemaVersion: 4 });
+  });
 db.on("populate", async () => {
   await db.routines.bulkAdd(
     ["Push", "Pull", "Legs", "Upper", "Lower"].map((name, position) => ({
@@ -70,7 +84,7 @@ db.on("populate", async () => {
   await db.settings.add({
     id: "local",
     ...defaults,
-    schemaVersion: 3,
+    schemaVersion: 4,
     weight: "lb",
     distance: "mi",
     weeklyGoal: 5,
@@ -293,3 +307,43 @@ export const saveGoal = (goal: StrengthGoal) => db.goals.put(goal);
 export const preferences = (
   values: Pick<Settings, "favorites" | "rules" | "discomfort">,
 ) => db.settings.update("local", values);
+
+export const personal = {
+  measurements: db.measurements,
+  photos: db.photos,
+  recovery: db.recovery,
+};
+export function writeEntry<T extends Measurement | Recovery | ProgressPhoto>(
+  table: Table<T, string>,
+  before?: T,
+  after?: T,
+) {
+  return db.transaction("rw", table, async () => {
+    if (before) {
+      const current = await table.get(before.id);
+      if (!current || current.revision !== before.revision)
+        throw Error("This entry changed. Reopen it to use the latest version.");
+    }
+    if (!after) {
+      if (before) await table.delete(before.id);
+      return;
+    }
+    if (!after.localDate || after.localDate > localDate())
+      throw Error("Choose a date through today.");
+    if (
+      table.name === "recovery" &&
+      after.localDate !== before?.localDate &&
+      (await table.where("localDate").equals(after.localDate).count())
+    )
+      throw Error(
+        "A check-in already exists for this date. Edit it in history.",
+      );
+    const row = {
+      ...after,
+      createdAt: before?.createdAt ?? Date.now(),
+      revision: (before?.revision ?? 0) + 1,
+    };
+    if (before) await table.put(row);
+    else await table.add(row);
+  });
+}

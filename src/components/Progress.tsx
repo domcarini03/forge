@@ -63,8 +63,10 @@ export function RecordList({
 export function Chart({
   points,
   unit,
+  scaleMax,
   format = fmt,
 }: {
+  scaleMax?: number;
   format?: (n: number) => string;
   points: { label: string; value: number }[];
   unit: string;
@@ -75,7 +77,7 @@ export function Chart({
     if (rail.current) rail.current.scrollLeft = rail.current.scrollWidth;
     set(undefined);
   }, [points.length, unit]);
-  const max = points.reduce((n, p) => Math.max(n, p.value), 0);
+  const max = scaleMax ?? points.reduce((n, p) => Math.max(n, p.value), 0);
   const i = pick !== undefined && points[pick] ? pick : points.length - 1;
   if (!points.length) return <p>No comparable sets in this range.</p>;
   return (

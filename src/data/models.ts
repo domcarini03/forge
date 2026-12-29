@@ -86,13 +86,20 @@ export type Cardio = Dated & {
   heartRate?: number;
   effort?: number;
 };
-export type Measurement = Dated & { kind: string; value: number; unit: string };
-export type ProgressPhoto = Dated & {
-  view?: "front" | "side" | "back";
+type PersonalEntry = Dated & { revision?: number; createdAt?: number };
+export type Measurement = PersonalEntry & {
+  kind: string;
+  value: number;
+  unit: string;
+};
+export type ProgressPhoto = PersonalEntry & {
+  view?: string;
   mimeType: string;
   imageBlob: Blob;
 };
-export type Recovery = Dated & {
+export type Recovery = PersonalEntry & {
+  motivation?: number;
+  readiness?: number;
   energy?: number;
   sleepQuality?: number;
   soreness?: number;

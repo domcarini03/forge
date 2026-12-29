@@ -1,0 +1,166 @@
+.progressNav button {
+  font-size: clamp(12px, 3.45vw, 15px);
+  min-width: 0;
+}
+.progressNav [data-section="Body"][aria-pressed="true"],
+.bodyPanel button[aria-pressed="true"]:not(.plot button) {
+  color: var(--color-lime);
+  background: #293822;
+}
+.progressNav [data-section="Recovery"][aria-pressed="true"],
+.recoveryPanel button.accent {
+  color: var(--color-orange);
+  background: #422d24;
+}
+.bodyPanel {
+  --tone: var(--color-lime);
+}
+.recoveryPanel {
+  --tone: var(--color-orange);
+}
+.personal .plot i {
+  background: var(--tone);
+}
+.personal .text-violet,
+.personal section > div > button,
+.personal .entry span {
+  color: var(--tone);
+}
+.personal button.entry {
+  text-align: left;
+  position: relative;
+  padding: 12px 52px 12px 12px;
+}
+.entry span {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.personalEditor {
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.personalEditor fieldset {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding-top: 10px;
+}
+.personalEditor input:not([type="checkbox"]),
+.personalEditor select,
+.personalEditor textarea {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px;
+  background: var(--color-raised);
+  border-radius: 12px;
+  font:
+    500 16px "Inter Variable",
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  color: white;
+}
+.personalEditor input[type="date"] {
+  appearance: none;
+}
+.personalEditor .primary {
+  background: var(--tone);
+  color: var(--color-ink);
+}
+.splitInputs,
+.photoActions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(76px, 1fr);
+  gap: 8px;
+}
+.rating {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.personalEditor .rating select {
+  width: 100px;
+  margin: 0;
+}
+.muscleChoices,
+.photoGrid,
+.photoActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.muscleChoices label,
+.photoActions label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  letter-spacing: normal;
+}
+.muscleChoices input[type="checkbox"] {
+  min-width: 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  accent-color: var(--tone);
+}
+.photoActions label {
+  position: relative;
+  justify-content: center;
+  overflow: hidden;
+  background: #293822;
+  color: var(--tone);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+}
+.photoActions label:focus-within {
+  outline: 2px solid var(--tone);
+}
+.photoActions input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.photoGrid button {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.photoGrid img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 9px;
+}
+.comparison img {
+  object-fit: contain;
+  background: var(--color-ink);
+}
+.personalEditor img {
+  object-fit: contain;
+  max-height: 58dvh;
+  width: 100%;
+}
+.personalEditor .preview {
+  max-height: 32dvh;
+}
+.personalEditor a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--tone);
+}
+.personalEditor figcaption,
+.photoGrid figcaption {
+  text-align: center;
+  margin-top: 6px;
+}

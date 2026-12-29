@@ -4,9 +4,9 @@ FORGE is an iPhone-first fitness tracker built with React, TypeScript, Vite, Tai
 
 ## Development status
 
-As of December 29, 2026, the first five development phases including strength and cardio analytics are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
+As of December 29, 2026, the first six development phases including body and recovery tracking are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
 
-**Data warning** — Backup and export are pending. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
+**Data warning** — Full backup and restore are pending. You can export individual photos. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
 
 ## Completed features
 
@@ -16,13 +16,14 @@ As of December 29, 2026, the first five development phases including strength an
 - Monthly History calendar, session search, confirmed strength workout edits and deletion, cardio review and weekly primary-muscle set totals.
 - Standalone and workout-linked cardio, activity-specific fields, editable history, weekly and monthly charts, mixed-unit running pace and distance trends.
 - Strength dashboard, exercise charts, personal records, weekly muscle distribution, goals, favorites and optional progression suggestions.
+- Neutral body measurement trends, local photo comparison and export, optional daily recovery check-ins and weekly averages.
 - Versioned database upgrades and automated Edge tests for migration, offline recovery, logging, timers, program changes and responsive layouts.
 
 ## Remaining V1 work
 
 - Versioned JSON backup and restore, CSV exports, import validation and backup reminders.
 - Physical-device verification of combined workouts, cardio dialogs and charts.
-- Body measurements, private progress photos, recovery check-ins and media backups.
+- Full private media backups and physical-device camera verification.
 - Remaining preferences and logging options, including weekly goal editing and session-level effort. Physical iPhone testing is still pending.
 
 ## Recommended next steps
@@ -30,7 +31,7 @@ As of December 29, 2026, the first five development phases including strength an
 1. Implement backup and restore first. Test round trips, duplicate imports and invalid files against isolated data before relying on FORGE as the sole workout log.
 2. Verify installation, offline launches, keyboard layout, interrupted drafts and timer recovery on an iPhone in Safari and from the Home Screen.
 3. Verify mixed sessions and unit conversion against real-world training on iPhone.
-4. Add optional personal tracking and extend backups to cover private media before final V1 testing.
+4. Verify private media round trips and storage limits before final V1 testing.
 
 ## Windows development
 
@@ -51,6 +52,16 @@ IndexedDB starts with empty routine templates. Weeks start Monday. Starting a wo
 The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Each workout stores its ordered exercises and sets as one document, including an exercise snapshot and stable IDs. Renaming a custom exercise preserves earlier labels. Previous targets are copied unchecked. A revision check prevents silent overwrites by stale tabs.
 
 Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working sets, failure sets and drop segments in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
+
+## Body and recovery
+
+Progress opens Strength, Cardio, Body or Recovery. On Body, log a dated weight, circumference or custom measurement. Select the measurement and chart unit to review its history. The chart converts pounds and kilograms or inches and centimeters (1 inch = 2.54 cm). History retains original values and units. Tap an entry to edit or delete it.
+
+Add photo accepts a local file or requests the device camera where available. The browser decodes the image, limits its long edge to 1920 pixels and encodes a JPEG at quality 0.86. FORGE stores only the compressed copy in IndexedDB. Photos are never uploaded, analyzed or added to the offline app cache. This is local storage, not a locked vault. Anyone with access to this browser profile may see the photos. Tap a photo to edit the view label, notes or date, export its compressed copy or delete it. Select Compare on two photos to see them together, earlier date first. Exported files are private and must be managed separately.
+
+Use Daily check-in on Home or open Recovery. Entries are optional and limited to one per local date. Each rating can be skipped. A higher soreness number means more soreness. Weekly charts start Monday and average each metric only over days when it was rated. No score changes training targets.
+
+IndexedDB version 4 adds indexes to the existing measurements and photos stores. Personal records use stable IDs, local dates, optional notes, creation timestamps and revision checks. Photos include a MIME type and binary Blob. A future full backup must preserve those bytes separately from plain JSON and warn about private content. Clearing browser storage can permanently remove these records.
 
 ## Cardio and running
 

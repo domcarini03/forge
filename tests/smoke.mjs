@@ -1,3 +1,4 @@
+import { personal } from "./personal.mjs";
 import { cardio } from "./cardio.mjs";
 import { programs } from "./programs.mjs";
 import { migration } from "./migration.mjs";
@@ -12,6 +13,7 @@ const server = await preview({
 let browser;
 try {
   browser = await chromium.launch({ channel: "msedge" });
+  await personal(browser, server.resolvedUrls.local[0]);
   await cardio(browser, server.resolvedUrls.local[0]);
   await migration(browser, server.resolvedUrls.local[0]);
   const page = await browser.newPage();

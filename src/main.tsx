@@ -1,3 +1,4 @@
+import { Body, RecoveryPanel, Daily } from "./components/Personal";
 import { CardioDialog } from "./components/Cardio";
 import { CardioProgress } from "./components/CardioProgress";
 import { title as cardioTitle } from "./data/cardio";
@@ -86,6 +87,8 @@ function App() {
     Cardio: (
       <CardioProgress rows={cardio} unit={settings.distance} today={today} />
     ),
+    Body: <Body unit={settings.weight} />,
+    Recovery: <RecoveryPanel />,
   };
   const ordered = [...completed].sort(
     (a, b) =>
@@ -274,6 +277,13 @@ function App() {
                   </div>
                 </div>
                 {records}
+                <Daily
+                  date={localDate(today)}
+                  open={() => {
+                    chooseSection("Recovery");
+                    go("Progress");
+                  }}
+                />
               </section>
             </div>
           </div>
@@ -358,7 +368,7 @@ function App() {
                   )}
                 </div>
                 {sections[section]}
-                {log}
+                {(section === "Strength" || section === "Cardio") && log}
               </>
             )}
             {page === "Settings" && (
