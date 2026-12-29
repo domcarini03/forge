@@ -4,7 +4,7 @@ FORGE is an iPhone-first fitness tracker built with React, TypeScript, Vite, Tai
 
 ## Development status
 
-As of December 28, 2026, the first three development phases and customizable training splits are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
+As of December 29, 2026, the first four development phases including strength analytics are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
 
 **Data warning** — Backup and export are pending. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
 
@@ -14,13 +14,13 @@ As of December 28, 2026, the first three development phases and customizable tra
 - Searchable exercise library, custom exercises, editable training programs, optional muscle selections and reusable templates.
 - Recoverable workout drafts, previous performance, optional RPE, supersets, drop sets, adjustable rest timers and workout summaries.
 - Monthly History calendar, session search, confirmed strength workout edits and deletion, standalone cardio logging and weekly primary-muscle set totals.
+- Strength dashboard, exercise charts, personal records, weekly muscle distribution, goals, favorites and optional progression suggestions.
 - Versioned database upgrades and automated Edge tests for migration, offline recovery, logging, timers, program changes and responsive layouts.
 
 ## Remaining V1 work
 
 - Versioned JSON backup and restore, CSV exports, import validation and backup reminders.
 - In-workout cardio, richer standalone cardio details and editing, running metrics and trends.
-- Exercise charts, personal records, estimated 1RM, strength goals, broader muscle statistics and optional progression suggestions.
 - Body measurements, private progress photos, recovery check-ins and media backups.
 - Remaining preferences and logging options, including weekly goal editing and session-level effort. Physical iPhone testing is still pending.
 
@@ -50,6 +50,18 @@ IndexedDB starts with empty routine templates. Weeks start Monday. Starting a wo
 The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Each workout stores its ordered exercises and sets as one document, including an exercise snapshot and stable IDs. Renaming a custom exercise preserves earlier labels. Previous targets are copied unchecked. A revision check prevents silent overwrites by stale tabs.
 
 Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working sets, failure sets and drop segments in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
+
+## Strength analytics
+
+Progress uses completed sessions with valid non-warm-up sets. The dashboard and exercise charts cover the last 7, 30, 90 or 365 local dates including today, or all history through today. Weekly and monthly bars only include dates within the filter, so boundary periods can be partial. Consistency counts weeks meeting the configured workout goal, including inactive weeks in the denominator. Average duration excludes sessions without a finish time. Tap bars for exact values and swipe across long charts.
+
+Muscle distribution has its own Monday-based week selector. Superset exercises count separately. Each drop group contributes one set and uses its first completed working segment for performance comparisons. All eligible segments count toward weighted volume. Primary muscles receive the volume and sets. Secondary involvement is a separate indirect count. Frequency counts distinct local training dates.
+
+Exercise IDs, equipment, mode and paired status separate variants. The first session establishes baselines. Later sessions can earn one heaviest-weight PR and rep PRs for beating earlier bests at matching loads or assistance. Bodyweight uses reps alone. Timed exercises use seconds. Records recalculate from history after edits and deletions. The optional estimated 1RM chart uses actual load for one rep and Epley (load times (1 + reps / 30)) for 2 through 10 reps. It excludes drop sets and unloaded exercises.
+
+Goals compare the all-time heaviest set meeting at least the target reps with the target weight, capped at 100%. No qualifying set scores zero. Archiving retains the goal. Favorites, suggestions and goals use the existing local settings and goals stores.
+
+Enable progression separately for each weighted exercise. Set a rep threshold and the smallest available weight increment per implement. Both latest sessions must have equal numbers of regular working sets at one matching load and every set must meet the threshold. A configured RPE ceiling requires every RPE to be present and below it. Without a ceiling RPE is ignored. Flag discomfort to pause all suggestions until manually resumed. Suggestions never write workout targets.
 
 ## Routines and logging
 

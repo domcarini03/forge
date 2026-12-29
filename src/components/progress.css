@@ -1,0 +1,130 @@
+.analytics,
+.analytics section,
+.analytics form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.analytics section {
+  background: linear-gradient(145deg, #1c1e30, var(--color-panel) 35%);
+}
+.analytics input,
+.analytics select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  font:
+    500 16px "Inter Variable",
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.analytics button {
+  background: var(--color-raised);
+  border-radius: 12px;
+  padding: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.analytics button:disabled {
+  opacity: 0.4;
+}
+.analytics button[aria-pressed="true"],
+.analytics form button:first-of-type {
+  background: #372d55;
+  color: #ddd2ff;
+}
+.analytics .ranges,
+.plot {
+  display: flex;
+  gap: 4px;
+}
+.ranges button {
+  flex: 1;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.metrics strong {
+  font-size: 20px;
+  color: var(--color-violet);
+  letter-spacing: -0.04em;
+}
+.metrics div:last-child strong,
+.analytics button[aria-pressed="true"]:not(.ranges button, .plot button) {
+  color: var(--color-lime);
+}
+.plot {
+  overflow-x: auto;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 30px,
+    #30384a 31px
+  );
+  margin-top: 10px;
+}
+.analytics .plot button {
+  flex: 1;
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  height: 132px;
+  font-size: 11px;
+  background: transparent;
+  color: var(--color-muted);
+}
+.plot i,
+.track i {
+  display: block;
+  background: var(--color-violet);
+  border-radius: 6px;
+}
+.plot i {
+  width: 65%;
+  max-width: 40px;
+  opacity: 0.55;
+}
+.plot [aria-pressed="true"] i {
+  opacity: 1;
+}
+.track {
+  height: 7px;
+  border-radius: 6px;
+  background: var(--color-edge);
+  margin: 6px 0 10px;
+}
+.track i {
+  height: 100%;
+}
+.analytics summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 650;
+}
+.analytics details,
+.awards > div {
+  border-top: 1px solid var(--color-edge);
+  padding: 8px 0;
+}
+.analytics form {
+  margin-top: 10px;
+}
+.awards {
+  max-height: 280px;
+  overflow: auto;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.analytics small,
+.awards small {
+  display: block;
+}

@@ -96,6 +96,7 @@ export type Recovery = Dated & {
 };
 export type StrengthGoal = Row & {
   exerciseId: string;
+  variant?: string;
   targetLoad: number;
   unit: Unit;
   targetReps: number;
@@ -114,6 +115,12 @@ export type Settings = Row & {
   restSeconds: number;
   goalRestPresets: number[];
   theme: "dark";
+  favorites?: string[];
+  discomfort?: boolean;
+  rules?: Record<
+    string,
+    { step: number; unit: Unit; reps: number; ceiling?: number }
+  >;
   progressionIncrement: number;
   rpeCeiling?: number;
   backupTimestamp?: number;

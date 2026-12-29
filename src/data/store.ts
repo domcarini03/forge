@@ -3,6 +3,7 @@ import { instantiate } from "./training";
 import Dexie, { type Table } from "dexie";
 import {
   activities,
+  type StrengthGoal,
   type Exercise,
   type Unit,
   type Routine,
@@ -18,6 +19,7 @@ export function localDate(d = new Date()) {
   ].join("-");
 }
 const db = new Dexie("forge") as Dexie & {
+  goals: Table<StrengthGoal, string>;
   exercises: Table<Exercise, string>;
   routines: Table<Routine, string>;
   settings: Table<Settings, string>;
@@ -241,3 +243,9 @@ export function arrange(id: string, dir: -1 | 0 | 1) {
     await db.routines.bulkPut(rows.map((r, position) => ({ ...r, position })));
   });
 }
+
+export const getGoals = () => db.goals.toArray();
+export const saveGoal = (goal: StrengthGoal) => db.goals.put(goal);
+export const preferences = (
+  values: Pick<Settings, "favorites" | "rules" | "discomfort">,
+) => db.settings.update("local", values);

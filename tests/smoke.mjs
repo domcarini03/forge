@@ -47,6 +47,7 @@ try {
   await see("Treadmill");
   await click("Progress");
   await see("Personal records");
+  await see("Log a working set to unlock exercise charts and favorites.");
   await click("Settings");
   await see("Workout defaults");
   await click("Home");
@@ -162,6 +163,65 @@ try {
   await click("Complete set 1");
   await see("1 completed · 600 lb volume");
   await click("Discard draft");
+  await click("Progress");
+  await page.getByLabel("Search logged exercises").fill("bench");
+  await page.getByRole("button", { name: /Favorite/ }).click();
+  await page.getByLabel("Chart metric").selectOption("Estimated 1RM");
+  await page.getByText(/Epley estimate/).waitFor();
+  await click("7D");
+  await click("Monthly volume");
+  await fit();
+  await page
+    .getByLabel("Goal exercise")
+    .selectOption({ label: "Bench Press \u00b7 Dumbbell" });
+  await page.locator('[name="load"]').fill("60");
+  await page.locator('[name="count"]').fill("10");
+  await click("Add goal");
+  await page.getByText(/50%/).waitFor();
+  await click("Edit goal");
+  await page.locator('[name="load"]').fill("30");
+  await click("Save goal");
+  await page.getByText(/100%/).waitFor();
+  await page.reload();
+  await click("Progress");
+  await see("\u2605 Favorite");
+  await page.getByText(/100%/).waitFor();
+  await click("Archive");
+  await click("View archived");
+  await see("Restore");
+  await click("Restore");
+  await click("Workout");
+  await click("Start empty workout");
+  await add("bench press dumbbell", /^Bench Press Chest/);
+  await fill("Weight", 30);
+  await fill("Reps", 11);
+  await click("Complete set 1");
+  await click("Finish");
+  await see("Rep PR");
+  await click("Progress");
+  await page.getByText("Progression suggestions", { exact: true }).click();
+  await page.getByLabel("Target reps per set").fill("10");
+  await page.getByLabel(/Smallest increase/).fill("2.5");
+  await click("Enable suggestions");
+  await page.getByText(/Consider 32.5 lb/).waitFor();
+  await page.getByRole("button", { name: /Flag discomfort/ }).click();
+  await see("All suggestions paused.");
+  await page.reload();
+  await click("Progress");
+  await see("All suggestions paused.");
+  await click("History");
+  await page
+    .getByRole("button", { name: /Strength/ })
+    .first()
+    .click();
+  await see("Rep PR");
+  await click("Edit workout");
+  await fill("Reps", 9);
+  await click("Save changes");
+  await see("Set 1 \u00b7 30 lb \u00d7 9 reps");
+  assert.equal(await page.getByText("Rep PR", { exact: true }).count(), 0);
+  await click("Delete workout");
+  await click("Workout");
   await click("Exercise library");
   await click("Edit Test row");
   await page.getByLabel("Exercise name").fill("Renamed row");
@@ -171,6 +231,8 @@ try {
   await click("History");
   await open();
   await click("Delete workout");
+  await click("Progress");
+  await page.getByText(/No qualifying set/).waitFor();
   await click("Home");
   await see("No workouts yet");
   await see("12 min logged in total");

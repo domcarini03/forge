@@ -1,6 +1,15 @@
-﻿import { programs, primarySets, type Program } from "./data/programs";
+import { Progress, RecordList } from "./components/Progress";
+import { analyze } from "./data/analytics";
+import { programs, type Program } from "./data/programs";
 import { activate, localDate } from "./data/store";
-import { Component, useState, useEffect, useRef, type ReactNode } from "react";
+import {
+  Component,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -67,6 +76,10 @@ function App() {
       setError("Could not save. Check device storage and try again.");
     }
   }
+  const stats = useMemo(
+    () => analyze(data?.completed ?? [], data?.settings.weight ?? "lb"),
+    [data],
+  );
   if (!data) return <main>Opening FORGE…</main>;
   const { settings, program, routines, completed, draft, cardio } = data;
   const ordered = [...completed].sort(
@@ -111,9 +124,7 @@ function App() {
   ].sort((a, b) => b.date.localeCompare(a.date));
   const last = ordered[0];
   const title = draft?.name || routine.name;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  const totals = primarySets(completed, localDate(monday), localDate(today));
+
   const compact =
     routines.length <= 5 && routines.every((r) => r.name.length <= 6);
   const split = (
@@ -178,9 +189,16 @@ function App() {
       </span>
       <div>
         <b>Personal records</b>
-        <small>
-          {last ? "No records yet" : "Log a lift to set your baseline"}
-        </small>
+        <RecordList
+          events={stats.records
+            .filter((r) => r.label !== "Baseline")
+            .slice(0, 1)}
+          fallback={
+            stats.lifts.length
+              ? "No records yet"
+              : "Log a lift to set your baseline"
+          }
+        />
       </div>
     </div>
   );
@@ -313,26 +331,12 @@ function App() {
             )}
             {page === "Progress" && (
               <>
-                {records}
-                <section>
-                  <h2>Muscle groups this week</h2>
-                  <p>
-                    Completed working sets by primary muscle. Each drop set
-                    counts once.
-                  </p>
-                  {totals.length ? (
-                    totals.map(([muscle, n]) => (
-                      <div className="flex justify-between mt-3" key={muscle}>
-                        <b>{muscle}</b>
-                        <span className="text-lime">
-                          {n} {n === 1 ? "set" : "sets"}
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <p>Complete a working set to see it here.</p>
-                  )}
-                </section>
+                <Progress
+                  stats={stats}
+                  settings={settings}
+                  today={today}
+                  save={save}
+                />
                 {log}
               </>
             )}

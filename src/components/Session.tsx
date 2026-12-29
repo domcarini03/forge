@@ -1,4 +1,6 @@
-﻿import { Rest } from "./Rest";
+import { RecordList } from "./Progress";
+import { analyze } from "../data/analytics";
+import { Rest } from "./Rest";
 import { RoutineEditor } from "./Routines";
 import {
   autoTimer,
@@ -209,6 +211,11 @@ export function Session({
             Volume counts weighted working sets, drop segments and failure sets,
             excluding warm-ups.
           </p>
+          <RecordList
+            events={analyze(history, unit).records.filter(
+              (r) => r.lift.workout.id === session.id,
+            )}
+          />
           {session.notes && (
             <div className="whitespace-pre-wrap">{session.notes}</div>
           )}
