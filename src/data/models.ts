@@ -29,6 +29,7 @@ export type Routine = Row & {
 };
 export type Workout = Dated & {
   name: string;
+  cardio?: Cardio[];
   timer?: RestTimer;
   entries?: Entry[];
   revision?: number;
@@ -71,6 +72,9 @@ export const activities = [
   "Other",
 ] as const;
 export type Cardio = Dated & {
+  revision?: number;
+  customName?: string;
+  treadmillMode?: "Run" | "Walk";
   type: (typeof activities)[number];
   durationSeconds: number;
   workoutId?: string;

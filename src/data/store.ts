@@ -2,7 +2,6 @@
 import { instantiate } from "./training";
 import Dexie, { type Table } from "dexie";
 import {
-  activities,
   type StrengthGoal,
   type Exercise,
   type Unit,
@@ -83,12 +82,25 @@ db.on("populate", async () => {
   });
 });
 export async function read() {
-  const [settings, routines, workouts, cardio] = await Promise.all([
-    db.settings.get("local"),
-    db.routines.orderBy("position").toArray(),
-    db.workouts.toArray(),
-    db.cardio.toArray(),
-  ]);
+  const [settings, routines, workouts, cardio] = await db.transaction(
+    "r",
+    [db.settings, db.routines, db.workouts, db.cardio],
+    () =>
+      Promise.all([
+        db.settings.get("local"),
+        db.routines.orderBy("position").toArray(),
+        db.workouts.toArray(),
+        db.cardio.toArray(),
+      ]),
+  );
+  const linked = new Map<string, Cardio[]>();
+  for (const row of cardio)
+    if (row.workoutId) {
+      if (!linked.has(row.workoutId)) linked.set(row.workoutId, []);
+      linked.get(row.workoutId)!.push(row);
+    }
+  for (const w of workouts)
+    if (w.state === "completed") w.cardio = linked.get(w.id) ?? [];
   if (!settings) throw Error("Missing preferences");
   const program =
     routines.find((r) => r.id === settings.routineId)?.program ?? "original";
@@ -144,19 +156,38 @@ export function start(routine?: Routine) {
     },
   );
 }
-export function logCardio(type: Cardio["type"], minutes: number) {
-  if (
-    !activities.includes(type) ||
-    !Number.isSafeInteger(minutes) ||
-    minutes < 1 ||
-    minutes > 1440
-  )
-    throw Error();
-  return db.cardio.add({
-    id: crypto.randomUUID(),
-    type,
-    localDate: localDate(),
-    durationSeconds: minutes * 60,
+
+export const distanceUnit = (distance: Settings["distance"]) =>
+  db.settings.update("local", { distance });
+export function writeCardio(before?: Cardio, after?: Cardio) {
+  return db.transaction("rw", db.cardio, db.workouts, async () => {
+    if (!before) {
+      if (!after || after.workoutId) throw Error();
+      await db.cardio.add(after);
+      return;
+    }
+    const row = await db.cardio.get(before.id);
+    if (
+      !row ||
+      row.revision !== before.revision ||
+      row.workoutId !== before.workoutId
+    )
+      throw Error("Cardio changed");
+    if (row.workoutId) {
+      const parent = await db.workouts.get(row.workoutId);
+      if (!parent || parent.state !== "completed") throw Error();
+      await db.workouts.update(parent.id, {
+        revision: (parent.revision ?? 0) + 1,
+      });
+    }
+    if (after)
+      await db.cardio.put({
+        ...after,
+        id: row.id,
+        workoutId: row.workoutId,
+        revision: (row.revision ?? 0) + 1,
+      });
+    else await db.cardio.delete(row.id);
   });
 }
 export const customExercises = () => db.exercises.toArray();
@@ -168,7 +199,7 @@ export function saveExercise(exercise: Exercise) {
 }
 // Compare revisions inside the same transaction to reject stale tabs.
 export function writeWorkout(before: Workout, after?: Workout) {
-  return db.transaction("rw", db.workouts, async () => {
+  return db.transaction("rw", db.workouts, db.cardio, async () => {
     const current = await db.workouts.get(before.id);
     if (
       !current ||
@@ -176,7 +207,20 @@ export function writeWorkout(before: Workout, after?: Workout) {
       current.revision !== before.revision
     )
       throw Error("Session changed");
-    if (after) await db.workouts.put(after);
+    if (before.state === "completed")
+      await db.cardio.where("workoutId").equals(before.id).delete();
+    if (after?.state === "completed") {
+      const { cardio = [], ...workout } = after;
+      await db.workouts.put(workout);
+      await db.cardio.bulkAdd(
+        cardio.map((c) => ({
+          ...c,
+          workoutId: after.id,
+          localDate: after.localDate,
+          revision: (c.revision ?? 0) + 1,
+        })),
+      );
+    } else if (after) await db.workouts.put(after);
     else await db.workouts.delete(before.id);
   });
 }

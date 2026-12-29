@@ -149,12 +149,16 @@ export function History({
               <ChevronRight />
             </button>
           ) : (
-            <div className="py-3" key={item.id}>
+            <button
+              className="py-3 w-full text-left text-cyan border-b border-edge"
+              key={item.id}
+              onClick={() => review(item.id)}
+            >
               <b>{item.title}</b>
               <small>
                 {item.date} · {item.detail}
               </small>
-            </div>
+            </button>
           ),
         )}
       </section>

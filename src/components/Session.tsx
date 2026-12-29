@@ -1,3 +1,4 @@
+import { WorkoutCardio } from "./Cardio";
 import { RecordList } from "./Progress";
 import { analyze } from "../data/analytics";
 import { Rest } from "./Rest";
@@ -119,7 +120,7 @@ export function Session({
         !confirm(
           draft
             ? "Discard this workout draft?"
-            : "Delete this workout and all its sets?",
+            : "Delete this workout, all its sets and linked cardio?",
         )
       )
         return;
@@ -220,6 +221,7 @@ export function Session({
             <div className="whitespace-pre-wrap">{session.notes}</div>
           )}
         </section>
+        <WorkoutCardio session={session} unit={settings.distance} />
         {entries.map(({ id, exercise, sets }, index) => (
           <section key={id}>
             <small className="text-violet">
@@ -343,6 +345,11 @@ export function Session({
           complete a set.
         </p>
       </section>
+      <WorkoutCardio
+        session={session}
+        unit={settings.distance}
+        update={update}
+      />
       {entries.map((entry, i) => (
         <ExerciseCard
           key={entry.id}

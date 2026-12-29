@@ -1,4 +1,5 @@
-﻿import { programs } from "./programs.mjs";
+import { cardio } from "./cardio.mjs";
+import { programs } from "./programs.mjs";
 import { migration } from "./migration.mjs";
 import { phase3 } from "./phase3.mjs";
 import { chromium } from "playwright";
@@ -11,6 +12,7 @@ const server = await preview({
 let browser;
 try {
   browser = await chromium.launch({ channel: "msedge" });
+  await cardio(browser, server.resolvedUrls.local[0]);
   await migration(browser, server.resolvedUrls.local[0]);
   const page = await browser.newPage();
   page.on("pageerror", console.error);
@@ -42,7 +44,7 @@ try {
   await click("Discard draft");
   await see("Choose a routine");
   await page.getByText("Log cardio", { exact: true }).first().click();
-  await page.locator("input").fill("12");
+  await page.getByLabel("Minutes", { exact: true }).fill("12");
   await click("Save cardio");
   await see("Treadmill");
   await click("Progress");

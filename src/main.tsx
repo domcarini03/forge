@@ -1,15 +1,12 @@
+import { CardioDialog } from "./components/Cardio";
+import { CardioProgress } from "./components/CardioProgress";
+import { title as cardioTitle } from "./data/cardio";
+import { fmt } from "./data/analytics";
 import { Progress, RecordList } from "./components/Progress";
 import { analyze } from "./data/analytics";
 import { programs, type Program } from "./data/programs";
 import { activate, localDate } from "./data/store";
-import {
-  Component,
-  useMemo,
-  useState,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react";
+import { Component, useMemo, useState, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -20,7 +17,6 @@ import {
   Plus,
   Trophy,
   CalendarDays,
-  X,
 } from "lucide-react";
 import { Nav, type Page } from "./components/Nav";
 import { Week } from "./components/Week";
@@ -33,9 +29,10 @@ import {
   start,
   changeUnit,
   selectRoutine,
-  logCardio,
+  writeCardio,
+  distanceUnit,
 } from "./data/store";
-import { activities, type Cardio } from "./data/models";
+import { type Cardio } from "./data/models";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "./style.css";
@@ -51,7 +48,8 @@ function App() {
   const [library, browse] = useState(false);
   const [error, setError] = useState("");
   const [today, setToday] = useState(() => new Date());
-  const modal = useRef<HTMLDialogElement>(null);
+  const [modal, showCardio] = useState<Cardio | "new">();
+  const [section, chooseSection] = useState<keyof typeof sections>("Strength");
   useEffect(() => {
     const refresh = () => setToday(new Date());
     const timer = setInterval(refresh, 30000);
@@ -72,7 +70,6 @@ function App() {
       setError("");
       after?.();
     } catch {
-      modal.current?.close();
       setError("Could not save. Check device storage and try again.");
     }
   }
@@ -82,6 +79,14 @@ function App() {
   );
   if (!data) return <main>Opening FORGE…</main>;
   const { settings, program, routines, completed, draft, cardio } = data;
+  const sections = {
+    Strength: (
+      <Progress stats={stats} settings={settings} today={today} save={save} />
+    ),
+    Cardio: (
+      <CardioProgress rows={cardio} unit={settings.distance} today={today} />
+    ),
+  };
   const ordered = [...completed].sort(
     (a, b) =>
       b.localDate.localeCompare(a.localDate) || b.startedAt - a.startedAt,
@@ -113,14 +118,13 @@ function App() {
       exercises: w.entries?.map((e) => e.exercise.name).join(" "),
       id: w.id,
     })),
-    ...cardio
-      .filter((c) => !c.workoutId)
-      .map((c) => ({
-        date: c.localDate,
-        title: c.type,
-        detail: c.durationSeconds / 60 + " min",
-        id: c.id,
-      })),
+    ...cardio.map((c) => ({
+      date: c.localDate,
+      title: cardioTitle(c),
+      detail:
+        fmt(c.durationSeconds / 60) + " min" + (c.workoutId ? " (linked)" : ""),
+      id: c.id,
+    })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const last = ordered[0];
   const title = draft?.name || routine.name;
@@ -166,7 +170,7 @@ function App() {
     </button>
   );
   const log = (
-    <button className="row w-full" onClick={() => modal.current?.showModal()}>
+    <button className="row w-full" onClick={() => showCardio("new")}>
       <span className="tile text-cyan">
         <Activity />
       </span>
@@ -174,8 +178,9 @@ function App() {
         <b>Log cardio</b>
         <small>
           {cardio.length
-            ? cardio.reduce((total, c) => total + c.durationSeconds, 0) / 60 +
-              " min logged in total"
+            ? fmt(
+                cardio.reduce((total, c) => total + c.durationSeconds, 0) / 60,
+              ) + " min logged in total"
             : "Track a standalone session"}
         </small>
       </span>
@@ -325,24 +330,54 @@ function App() {
                 </button>
               </>
             )}
-            {page === "Workout" && log}
+            {page === "Workout" && !draft && log}
             {page === "History" && !active && (
-              <History items={history} review={review} />
+              <History
+                items={history}
+                review={(id) => {
+                  const c = cardio.find((r) => r.id === id);
+                  if (c) showCardio(c);
+                  else review(id);
+                }}
+              />
             )}
             {page === "Progress" && (
               <>
-                <Progress
-                  stats={stats}
-                  settings={settings}
-                  today={today}
-                  save={save}
-                />
+                <div className="progressNav">
+                  {(Object.keys(sections) as (keyof typeof sections)[]).map(
+                    (k) => (
+                      <button
+                        key={k}
+                        data-section={k}
+                        aria-pressed={section === k}
+                        onClick={() => chooseSection(k)}
+                      >
+                        {k}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {sections[section]}
                 {log}
               </>
             )}
             {page === "Settings" && (
               <section className="grid gap-4">
                 <h2>Workout defaults</h2>
+                <label>
+                  Distance unit
+                  <select
+                    value={settings.distance}
+                    onChange={(e) =>
+                      save(() =>
+                        distanceUnit(e.target.value === "km" ? "km" : "mi"),
+                      )
+                    }
+                  >
+                    <option>mi</option>
+                    <option>km</option>
+                  </select>
+                </label>
                 <p>
                   {settings.weeklyGoal} workouts per week · {settings.weight} ·{" "}
                   {settings.distance}
@@ -375,59 +410,17 @@ function App() {
           </div>
         )}
         {library && <Library close={() => browse(false)} />}
-        <dialog ref={modal} aria-label="Log cardio">
-          <form
-            className="grid gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget,
-                fields = new FormData(form);
-              save(
-                () =>
-                  logCardio(
-                    fields.get("activity") as Cardio["type"],
-                    Number(fields.get("minutes")),
-                  ),
-                () => {
-                  form.reset();
-                  modal.current?.close();
-                  go("History");
-                },
-              );
+        {modal && (
+          <CardioDialog
+            row={modal === "new" ? undefined : modal}
+            unit={settings.distance}
+            close={() => showCardio(undefined)}
+            save={async (c) => {
+              await writeCardio(modal === "new" ? undefined : modal, c);
+              if (modal === "new") go("History");
             }}
-          >
-            <div className="flex justify-between items-center">
-              <h2>Log cardio</h2>
-              <button
-                aria-label="Close"
-                type="button"
-                onClick={() => modal.current?.close()}
-              >
-                <X />
-              </button>
-            </div>
-            <label>
-              Activity
-              <select name="activity">
-                {activities.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Duration in minutes
-              <input
-                name="minutes"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="1440"
-                required
-              />
-            </label>
-            <button className="primary">Save cardio</button>
-          </form>
-        </dialog>
+          />
+        )}
       </main>
       <Nav page={page} go={go} />
     </>

@@ -60,10 +60,12 @@ export function RecordList({
     <small>{fallback}</small>
   ) : null;
 }
-function Chart({
+export function Chart({
   points,
   unit,
+  format = fmt,
 }: {
+  format?: (n: number) => string;
   points: { label: string; value: number }[];
   unit: string;
 }) {
@@ -81,14 +83,14 @@ function Chart({
       <small aria-live="polite">
         {points[i].label} ·{" "}
         <b className="text-violet">
-          {fmt(points[i].value)} {unit}
+          {format(points[i].value)} {unit}
         </b>
       </small>
       <div className="plot" ref={rail}>
         {points.map(({ label, value }, j) => (
           <button
             key={j}
-            aria-label={label + " " + fmt(value) + " " + unit}
+            aria-label={label + " " + format(value) + " " + unit}
             aria-pressed={i === j}
             onClick={() => set(j)}
           >
@@ -101,7 +103,7 @@ function Chart({
     </div>
   );
 }
-function start(d: string, monthly = false) {
+export function start(d: string, monthly = false) {
   if (monthly) return d.slice(0, 7) + "-01";
   const t = new Date(d + "T12:00:00");
   t.setDate(t.getDate() - ((t.getDay() + 6) % 7));

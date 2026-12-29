@@ -1,0 +1,16 @@
+.progressNav{display:flex;gap:4px;padding:4px;background:var(--color-panel);border:1px solid var(--color-edge);border-radius:16px}
+.progressNav button{flex:1;border-radius:12px;font-weight:700;color:var(--color-muted)}
+.progressNav [aria-pressed=true]{background:#372d55;color:#ded3ff}
+.progressNav button[data-section="Cardio"][aria-pressed=true],.analytics.endurance .ranges [aria-pressed=true]{background:#133844;color:var(--color-cyan)}
+.endurance .metrics strong,.endurance .metrics div:last-child strong,.endurance .text-violet{color:var(--color-cyan)}
+.endurance .plot i,.endurance .track i{background:var(--color-cyan)}
+.cardioDialog{max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+.cardioDialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.cardioDialog .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cardioDialog label{display:block;min-width:0;font-size:12px;letter-spacing:.03em}
+.cardioDialog input,.cardioDialog select,.cardioDialog textarea{display:block;width:100%;min-width:0;appearance:none;border-radius:12px;min-height:46px;padding:10px;font-size:16px;letter-spacing:normal;text-transform:none;background:var(--color-raised);color:white;margin-top:4px}
+.cardioDialog select{appearance:auto}
+.cardioDialog .primary{background:var(--color-cyan);position:sticky;bottom:0}
+.cardioDetails{overflow-wrap:anywhere}
+.cardioDetails p{margin-top:6px}
+.cardioDialog [role=alert]{color:var(--color-orange)}
