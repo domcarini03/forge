@@ -1,3 +1,4 @@
+import { DataStorage, due } from "./components/DataStorage";
 import { Body, RecoveryPanel, Daily } from "./components/Personal";
 import { CardioDialog } from "./components/Cardio";
 import { CardioProgress } from "./components/CardioProgress";
@@ -44,6 +45,7 @@ import { RestSettings } from "./components/Rest";
 import { Routines } from "./components/Routines";
 function App() {
   const data = useLiveQuery(read);
+  const [restKey, refresh] = useState(0);
   const [page, setPage] = useState<Page>("Home");
   const [detail, open] = useState<string>();
   const [library, browse] = useState(false);
@@ -235,6 +237,19 @@ function App() {
         {page === "Home" ? (
           <div className="dashboard">
             <h1 className="sr-only">Home</h1>
+            {due(settings, today.getTime()) && (
+              <button
+                className="row text-lime"
+                onClick={() => {
+                  go("Settings");
+                  requestAnimationFrame(() =>
+                    document.getElementById("storage")?.scrollIntoView(),
+                  );
+                }}
+              >
+                Backup due ? Open data and storage
+              </button>
+            )}
             <Week
               today={today}
               goal={settings.weeklyGoal}
@@ -372,50 +387,50 @@ function App() {
               </>
             )}
             {page === "Settings" && (
-              <section className="grid gap-4">
-                <h2>Workout defaults</h2>
-                <label>
-                  Distance unit
-                  <select
-                    value={settings.distance}
-                    onChange={(e) =>
-                      save(() =>
-                        distanceUnit(e.target.value === "km" ? "km" : "mi"),
-                      )
-                    }
-                  >
-                    <option>mi</option>
-                    <option>km</option>
-                  </select>
-                </label>
-                <p>
-                  {settings.weeklyGoal} workouts per week · {settings.weight} ·{" "}
-                  {settings.distance}
-                </p>
-                <label>
-                  Default weight unit
-                  <select
-                    value={settings.weight}
-                    onChange={(ev) => {
-                      const unit = ev.target.value === "kg" ? "kg" : "lb";
-                      save(() => changeUnit(unit));
-                    }}
-                  >
-                    <option>lb</option>
-                    <option>kg</option>
-                  </select>
-                </label>
-                <button className="secondary" onClick={() => browse(true)}>
-                  Exercise library
-                </button>
-                <RestSettings settings={settings} />
-                <h2>On-device storage</h2>
-                <p>
-                  Clearing website data, changing sites or losing this device
-                  can erase your records. Backup and restore are not available
-                  yet.
-                </p>
-              </section>
+              <>
+                <section className="grid gap-4">
+                  <h2>Workout defaults</h2>
+                  <label>
+                    Distance unit
+                    <select
+                      value={settings.distance}
+                      onChange={(e) =>
+                        save(() =>
+                          distanceUnit(e.target.value === "km" ? "km" : "mi"),
+                        )
+                      }
+                    >
+                      <option>mi</option>
+                      <option>km</option>
+                    </select>
+                  </label>
+                  <p>
+                    {settings.weeklyGoal} workouts per week · {settings.weight}{" "}
+                    · {settings.distance}
+                  </p>
+                  <label>
+                    Default weight unit
+                    <select
+                      value={settings.weight}
+                      onChange={(ev) => {
+                        const unit = ev.target.value === "kg" ? "kg" : "lb";
+                        save(() => changeUnit(unit));
+                      }}
+                    >
+                      <option>lb</option>
+                      <option>kg</option>
+                    </select>
+                  </label>
+                  <button className="secondary" onClick={() => browse(true)}>
+                    Exercise library
+                  </button>
+                  <RestSettings key={restKey} settings={settings} />
+                </section>
+                <DataStorage
+                  settings={settings}
+                  refresh={() => refresh((k) => k + 1)}
+                />
+              </>
             )}
           </div>
         )}

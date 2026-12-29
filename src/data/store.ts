@@ -20,7 +20,7 @@ export function localDate(d = new Date()) {
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 }
-const db = new Dexie("forge") as Dexie & {
+export const db = new Dexie("forge") as Dexie & {
   measurements: Table<Measurement, string>;
   recovery: Table<Recovery, string>;
   photos: Table<ProgressPhoto, string>;

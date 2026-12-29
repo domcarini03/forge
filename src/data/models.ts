@@ -135,6 +135,7 @@ export type Settings = Row & {
   progressionIncrement: number;
   rpeCeiling?: number;
   backupTimestamp?: number;
+  reminderDays?: number;
 };
 export type RestTimer = {
   seconds: number;

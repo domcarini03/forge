@@ -1,3 +1,4 @@
+import { backup } from "./backup.mjs";
 import { personal } from "./personal.mjs";
 import { cardio } from "./cardio.mjs";
 import { programs } from "./programs.mjs";
@@ -13,6 +14,7 @@ const server = await preview({
 let browser;
 try {
   browser = await chromium.launch({ channel: "msedge" });
+  await backup(browser, server.resolvedUrls.local[0]);
   await personal(browser, server.resolvedUrls.local[0]);
   await cardio(browser, server.resolvedUrls.local[0]);
   await migration(browser, server.resolvedUrls.local[0]);
@@ -248,6 +250,12 @@ try {
   );
   await phase3(page, click, see, choose, fit);
   await programs(page, click, see, choose, fit);
+  await click("Settings");
+  await click("Download backup");
+  await page
+    .locator(".storageStatus")
+    .filter({ hasText: "Generated" })
+    .waitFor();
 } finally {
   await browser?.close();
   await server.close();

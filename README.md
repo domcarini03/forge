@@ -4,9 +4,9 @@ FORGE is an iPhone-first fitness tracker built with React, TypeScript, Vite, Tai
 
 ## Development status
 
-As of December 29, 2026, the first six development phases including body and recovery tracking are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
+As of December 29, 2026, the first seven development phases including backup, export and restore are implemented. This is a development preview. The full V1 acceptance criteria are in [Gym_Tracker_PRD.md](Gym_Tracker_PRD.md).
 
-**Data warning** — Full backup and restore are pending. You can export individual photos. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
+**Data warning** — FORGE backups contain private, unencrypted data including photos. Generate a backup in Settings and verify that the file is saved. Clearing site data, changing origins or losing the device can make records unavailable. A Git checkpoint preserves the source code only. Keep a separate copy of important training records outside the repository.
 
 ## Completed features
 
@@ -17,21 +17,21 @@ As of December 29, 2026, the first six development phases including body and rec
 - Standalone and workout-linked cardio, activity-specific fields, editable history, weekly and monthly charts, mixed-unit running pace and distance trends.
 - Strength dashboard, exercise charts, personal records, weekly muscle distribution, goals, favorites and optional progression suggestions.
 - Neutral body measurement trends, local photo comparison and export, optional daily recovery check-ins and weekly averages.
+- Versioned JSON backup with photo bytes, validated merge and replacement, six CSV exports and optional in-app reminders.
 - Versioned database upgrades and automated Edge tests for migration, offline recovery, logging, timers, program changes and responsive layouts.
 
 ## Remaining V1 work
 
-- Versioned JSON backup and restore, CSV exports, import validation and backup reminders.
 - Physical-device verification of combined workouts, cardio dialogs and charts.
-- Full private media backups and physical-device camera verification.
+- Physical-device camera, download, file selection and large media backup verification.
 - Remaining preferences and logging options, including weekly goal editing and session-level effort. Physical iPhone testing is still pending.
 
 ## Recommended next steps
 
-1. Implement backup and restore first. Test round trips, duplicate imports and invalid files against isolated data before relying on FORGE as the sole workout log.
+1. Generate a full backup and verify a restore in a separate browser profile before relying on FORGE as the sole workout log.
 2. Verify installation, offline launches, keyboard layout, interrupted drafts and timer recovery on an iPhone in Safari and from the Home Screen.
 3. Verify mixed sessions and unit conversion against real-world training on iPhone.
-4. Verify private media round trips and storage limits before final V1 testing.
+4. Verify large media backups, available storage and spreadsheet import on your devices.
 
 ## Windows development
 
@@ -53,6 +53,21 @@ The installed catalog has 216 exercises. Custom exercises live in IndexedDB. Eac
 
 Set units are stored individually. Change the display and new-set default in Settings. Volume sums completed weighted working sets, failure sets and drop segments in the display unit using 1 lb = 0.45359237 kg. Enter weight per dumbbell. Two-dumbbell movements count both per rep. For alternating single-arm movements use a single-dumbbell custom exercise and total reps. Assistance is recorded separately.
 
+## Data and storage
+
+In Settings, open Data and storage. Download backup takes a consistent local snapshot across all eleven IndexedDB stores. It includes drafts and timers, completed sessions, set segments, custom exercises, every program and routine, goals, standalone and attached cardio, measurements, check-ins, settings, and the exact stored photo bytes. The built-in exercise catalog ships with FORGE. Historical exercise snapshots keep their recorded names and equipment.
+
+The file is **private and unencrypted**. Keep it in a secure location outside browser storage. Verify the download in Files or Downloads. The last-generated timestamp records file creation, not confirmation that the browser kept it. Use Save generated copy again if the first download did not start. Reminders default to off and can appear on Home every 7, 14 or 30 days while using the app. No background notification or network transfer is involved.
+
+Before restoring, close other FORGE tabs and save a current backup. Choose backup validates the file and decodes its photos locally before displaying counts. Cancel leaves the database unchanged.
+
+- **Merge** adds records with missing IDs. Local records take priority for matching IDs, settings, an existing draft and same-date check-ins. Edited preset routine IDs can already exist on a fresh installation. Choose replacement for an exact copy. Incompatible relationships stop the import.
+- **Replace everything** requires a separate confirmation. It replaces every store, including settings, photos and drafts. Clearing and writing are one transaction. A rejected write or aborted transaction rolls back the entire restore. Successful replacement has no automatic undo.
+- The current JSON format is FORGE version 2, database schema 4. It records creation time, table counts and retired routine IDs, and stores each photo with MIME type, byte length and base64. The compatibility reader accepts version 1 with database schema 3 or 4, the same tables and photo data URLs. Schema 4 adds indexes. Other formats and newer versions are rejected. Validation checks structure and relationships but cannot authenticate the source of a file. Import only trusted backups.
+- Large collections require memory for JSON, encoded photos and decoded images. Base64 adds roughly one third to image size. Use a device with adequate memory and storage. No backup is sent to a server.
+
+CSV export creates one table per download. Choose workouts, individual sets, cardio, measurements, goals or recovery. Drafts are labeled. Exports use UTF-8 with BOM, quoted comma-separated fields, CRLF rows, local calendar dates and ISO UTC timestamps. Formula-like text is prefixed with an apostrophe. Weights and distances use Settings units. Lengths use inches with pounds and centimeters with kilograms. CSV files omit photo bytes and cannot restore the database.
+
 ## Body and recovery
 
 Progress opens Strength, Cardio, Body or Recovery. On Body, log a dated weight, circumference or custom measurement. Select the measurement and chart unit to review its history. The chart converts pounds and kilograms or inches and centimeters (1 inch = 2.54 cm). History retains original values and units. Tap an entry to edit or delete it.
@@ -61,7 +76,7 @@ Add photo accepts a local file or requests the device camera where available. Th
 
 Use Daily check-in on Home or open Recovery. Entries are optional and limited to one per local date. Each rating can be skipped. A higher soreness number means more soreness. Weekly charts start Monday and average each metric only over days when it was rated. No score changes training targets.
 
-IndexedDB version 4 adds indexes to the existing measurements and photos stores. Personal records use stable IDs, local dates, optional notes, creation timestamps and revision checks. Photos include a MIME type and binary Blob. A future full backup must preserve those bytes separately from plain JSON and warn about private content. Clearing browser storage can permanently remove these records.
+IndexedDB version 4 adds indexes to the existing measurements and photos stores. Personal records use stable IDs, local dates, optional notes, creation timestamps and revision checks. Photos include a MIME type and binary Blob. Full backups encode photo bytes as base64 in the JSON file. Clearing browser storage can permanently remove these records.
 
 ## Cardio and running
 
